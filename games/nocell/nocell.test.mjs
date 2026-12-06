@@ -89,8 +89,20 @@ test('covers are dealt one card at a time, so unearthing the body takes many mov
   for (let deal = 0; deal < 30; deal++) {
     const { ops } = JSON.parse(run('JSON.stringify(generateDeal())'));
     const coverMoves = ops.filter(op => op.type === 'move' && op.from === 0);
-    assert.ok(coverMoves.length >= 8, `deal ${deal} has several cover cards`);
+    assert.ok(coverMoves.length >= 7, `deal ${deal} has several cover cards`);
     assert.ok(coverMoves.every(op => op.n === 1), 'cover cards do not move as runs');
+  }
+});
+
+test('generated deals use the free cells and end with balanced columns', () => {
+  for (let deal = 0; deal < 30; deal++) {
+    const { cols, ops } = JSON.parse(run('JSON.stringify(generateDeal())'));
+    assert.deepEqual(cols.map(col => col.length).sort(), [6, 6, 7, 7]);
+
+    const stashes = ops.filter(op => op.type === 'stash');
+    const returns = ops.filter(op => op.type === 'unfree');
+    assert.ok(stashes.length >= 1, `deal ${deal} stashes a card`);
+    assert.equal(stashes.length, returns.length);
   }
 });
 
@@ -99,6 +111,7 @@ test('generated deals can be solved by reversing their construction', () => {
     const { cols, ops } = JSON.parse(run('JSON.stringify(generateDeal())'));
     const board = cols.map(pile => pile.map(card => ({ ...card })));
     const done = [[], []];
+    const cells = [null, null];
 
     for (let i = ops.length - 1; i >= 0; i--) {
       const op = ops[i];
@@ -108,6 +121,18 @@ test('generated deals can be solved by reversing their construction', () => {
         assert.equal(card.s, op.s);
         assert.equal(card.r, done[card.s].length + 1);
         done[card.s].push(card);
+      } else if (op.type === 'stash') {
+        const card = cells[op.i];
+        assert.ok(card, 'stashed card is in its free cell');
+        const below = board[op.from].at(-1);
+        assert.ok(!below || (below.r === card.r + 1 && below.s !== card.s));
+        cells[op.i] = null;
+        board[op.from].push(card);
+      } else if (op.type === 'unfree') {
+        const card = board[op.to].pop();
+        assert.ok(card);
+        assert.equal(cells[op.i], null);
+        cells[op.i] = card;
       } else {
         const pile = board[op.to];
         const moved = pile.splice(pile.length - op.n, op.n);
@@ -121,6 +146,7 @@ test('generated deals can be solved by reversing their construction', () => {
     }
 
     assert.ok(board.every(pile => pile.length === 0), `deal ${deal} solves to empty columns`);
+    assert.ok(cells.every(card => card === null), `deal ${deal} leaves the free cells empty`);
     assert.deepEqual(done.map(pile => pile.length), [13, 13]);
   }
 });

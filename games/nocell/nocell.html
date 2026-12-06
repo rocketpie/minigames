@@ -304,35 +304,54 @@ const runOk = run => run.every((c, i) => i === 0 || alternates(run[i - 1], c));
 const fitsCol = (col, card) => !col.length || alternates(col[col.length - 1], card);
 const solved = () => found.every(p => p.length === 13);
 
-// Build a deal backwards from the two finished foundations. A clean high run is
-// kept aside and spread over the tableau at the end, so every column is covered
-// and no card can go home on its own. Replaying the construction backwards is a
-// legal solution, so every deal is guaranteed solvable.
+// Build a deal backwards from the two finished foundations. Covers are spread one
+// card at a time so the body cannot be uncovered in a few moves; the free cells
+// hold a card or two on the way, and the final columns are balanced at 6-7 cards.
+// Replaying the construction backwards is a legal solution, so every deal is solvable.
 function generateDeal(rng = Math.random) {
   const take = arr => arr[Math.floor(rng() * arr.length)];
   const board = [[], [], [], []];
   const done = [[], []];
   for (let s = 0; s < 2; s++) for (let r = 1; r <= 13; r++) done[s].push({ s, r });
   const ops = [];
+  const free = [null, null];
+
+  const coverFrom = 4 + Math.floor(rng() * 2); // 4..5, plenty of cover cards
+  const coverCount = 14 - coverFrom;
+  const lowTotal = 2 * (coverFrom - 1);
+  const stashCount = 1 + Math.floor(rng() * 2);
+  const col0Target = 6 + Math.floor(rng() * 2);
+  const bodyB = col0Target - stashCount;
+  const lowToBodyA = lowTotal - bodyB;
+
+  const body = [1, 2, 3];
+  const shortest = () => {
+    let min = Infinity, cand = [];
+    for (const i of body) {
+      const n = board[i].length;
+      if (n < min) { min = n; cand = [i]; }
+      else if (n === min) cand.push(i);
+    }
+    return take(cand);
+  };
 
   // Column 0 holds a clean alternating run, one card per rank.
   let suit = rng() < .5 ? 0 : 1;
-  const coverFrom = 4 + Math.floor(rng() * 2); // 4..5, plenty of cover cards
   for (let r = 13; r >= coverFrom; r--) {
     board[0].push(done[suit].pop());
     ops.push({ type: 'found', s: suit, col: 0 });
     const other = 1 - suit;
-    const col = 1 + Math.floor(rng() * 3);
+    const col = shortest();
     board[col].push(done[other].pop());
     ops.push({ type: 'found', s: other, col });
     suit = other;
   }
 
-  // Drop the rest of the deck into the three body columns.
-  while (done.some(p => p.length)) {
+  // Leave the lowest cards for column 0; the rest go into the body columns.
+  for (let k = 0; k < lowToBodyA; k++) {
     const suits = [0, 1].filter(s => done[s].length);
     const s = take(suits);
-    const col = 1 + Math.floor(rng() * 3);
+    const col = shortest();
     board[col].push(done[s].pop());
     ops.push({ type: 'found', s, col });
   }
@@ -346,39 +365,85 @@ function generateDeal(rng = Math.random) {
     for (let j = k === 0 ? 0 : k + 1; j < len; j++) starts.push(j);
     return starts;
   };
-  const mutations = 10 + Math.floor(rng() * 16);
+  const mutations = 8 + Math.floor(rng() * 12);
   for (let m = 0; m < mutations; m++) {
-    const froms = [1, 2, 3].filter(i => board[i].length);
+    const froms = body.filter(i => board[i].length);
     if (!froms.length) break;
     const from = take(froms);
     const starts = safeStarts(board[from]);
     if (!starts.length) continue;
     const start = take(starts);
     const run = board[from].slice(start);
-    const to = take([1, 2, 3].filter(i => i !== from));
+    const to = take(body.filter(i => i !== from));
     board[from].splice(start);
     board[to].push(...run);
     ops.push({ type: 'move', from, to, n: run.length });
   }
 
-  // Cover the three body columns one card at a time. The cover cards deliberately
-  // do not form runs, so unearthing the body takes several separate moves.
-  const body = [1, 2, 3];
-  const covered = [0, 0, 0];
-  while (board[0].length > 1) {
+  // Stash a card or two in the free cells; they become caps on column 0 later.
+  const stashed = [];
+  for (let k = 0; k < stashCount; k++) {
+    const candidates = [];
+    for (const i of [0, 1, 2, 3]) {
+      const col = board[i];
+      if (!col.length) continue;
+      const card = col[col.length - 1];
+      if (card.r === 1) continue;
+      if (i === 0 || col.length === 1 || alternates(col[col.length - 2], card)) candidates.push({ i, card });
+    }
+    if (!candidates.length) break;
+    const pick = take(candidates);
+    const f = free.findIndex(x => x === null);
+    if (f < 0) break;
+    board[pick.i].pop();
+    free[f] = pick.card;
+    ops.push({ type: 'stash', from: pick.i, i: f });
+    stashed.push(f);
+  }
+
+  // Work out the final size of each body column so every stack ends at 6 or 7.
+  const col0Final = bodyB + stashed.length;
+  const bodyTotal = 26 - col0Final;
+  const base = Math.floor(bodyTotal / 3), rem = bodyTotal % 3;
+  const targets = body.map((_, i) => base + (i < rem ? 1 : 0));
+  for (let i = targets.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [targets[i], targets[j]] = [targets[j], targets[i]];
+  }
+  const need = body.map((col, i) => Math.max(0, targets[i] - board[col].length));
+
+  // Cover the body columns one card at a time, avoiding run-building covers.
+  let guard = 0;
+  while (board[0].length && guard++ < 100) {
     const card = board[0][board[0].length - 1];
-    const safe = body.filter(to => !board[to].length ||
-      !alternates(board[to][board[to].length - 1], card));
-    const bare = body.filter(to => covered[to - 1] < 2);
-    const safeBare = safe.filter(to => covered[to - 1] < 2);
-    const to = safeBare.length ? take(safeBare)
-      : safe.length ? take(safe)
-      : bare.length ? take(bare)
-      : take(body);
+    const avail = body.filter((col, i) => need[i] > 0);
+    const safe = avail.filter(col => !board[col].length ||
+      !alternates(board[col][board[col].length - 1], card));
+    const to = safe.length ? take(safe) : take(avail);
+    if (to === undefined) break;
+    need[body.indexOf(to)]--;
     board[0].pop();
     board[to].push(card);
-    covered[to - 1]++;
     ops.push({ type: 'move', from: 0, to, n: 1 });
+  }
+  while (board[0].length) {
+    const to = shortest();
+    const card = board[0].pop();
+    board[to].push(card);
+    ops.push({ type: 'move', from: 0, to, n: 1 });
+  }
+
+  // The last foundation cards fill column 0; the stashed cards cap its ace.
+  while (done.some(p => p.length)) {
+    const suits = [0, 1].filter(s => done[s].length);
+    const s = take(suits);
+    board[0].push(done[s].pop());
+    ops.push({ type: 'found', s, col: 0 });
+  }
+  for (const f of stashed) {
+    board[0].push(free[f]);
+    free[f] = null;
+    ops.push({ type: 'unfree', i: f, to: 0 });
   }
 
   return { cols: board, ops };
