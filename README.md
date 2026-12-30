@@ -52,9 +52,10 @@ Kajoom's engine source is [games/kajoom/engine.c](games/kajoom/engine.c); `games
 Not a game: [QR scanner](games/qr/qr.html) opens the camera and decodes QR codes locally; nothing is uploaded. Needs https or localhost.
 
 
-Deploy: `./deploy.ps1` builds and ships one image – `homelab/website` (this page, nginx,
-and the lobby at `/lobby/`), built from the repo root with `Dockerfile` (see
-[lobby/HOSTING.md](lobby/HOSTING.md)).
+Deploy: `./deploy.ps1` bumps the patch version in `version.txt`, builds and ships one image –
+`homelab/website` (this page, nginx, and the lobby at `/lobby/`), built from the repo root with
+`Dockerfile` (see [lobby/HOSTING.md](lobby/HOSTING.md)). The version is served at
+`/version.txt`, added as a `?v=` cache-buster to the game links, and shown on Kajoom's title screen.
 
 Preview, and share to your phone:
 

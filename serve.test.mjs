@@ -43,6 +43,10 @@ test('the gateway serves games and proxies lobby HTTP and WebSocket', async (t) 
   });
 
   assert.match(await (await fetch(`${gateway.url}/games/index.html`)).text(), /minigames/);
+  const versionRes = await fetch(`${gateway.url}/games/version.txt`);
+  assert.equal(versionRes.status, 200);
+  assert.match(await versionRes.text(), /^\d+\.\d+\.\d+\s*$/);
+  assert.equal(versionRes.headers.get('cache-control'), 'no-store');
   const rootRedirect = await fetch(`${gateway.url}/`, { redirect: 'manual' });
   assert.equal(rootRedirect.status, 302);
   assert.equal(rootRedirect.headers.get('location'), '/games/');

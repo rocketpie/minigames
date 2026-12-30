@@ -11,6 +11,7 @@ COPY --from=lobby-deps /app/node_modules ./node_modules
 COPY lobby/server.mjs lobby/relay.mjs lobby/words.mjs ./
 COPY lobby/public ./public
 COPY games /usr/share/nginx/html
+COPY version.txt /usr/share/nginx/html/version.txt
 COPY games/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 

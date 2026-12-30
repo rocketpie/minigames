@@ -19,6 +19,15 @@ foreach ($tool in 'rsync', 'ssh', 'docker', 'zstd') {
 }
 if (-not (Test-Path $KeyPath)) { throw "no ssh key at '$KeyPath'" }
 
+$versionPath = Join-Path $PSScriptRoot 'version.txt'
+$version = (Get-Content -Raw -Path $versionPath).Trim()
+if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)$') {
+    throw "version.txt needs a semantic version like 0.0.1, got '$version'"
+}
+$newVersion = "$($Matches[1]).$($Matches[2]).$([int]$Matches[3] + 1)"
+[System.IO.File]::WriteAllText($versionPath, "$newVersion`n")
+Write-Host "version: $version -> $newVersion"
+
 $key = $KeyPath -replace '\\', '/'
 $rsyncSsh = "ssh -i `"$key`" -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 $temp = [System.IO.Path]::GetTempPath()
@@ -104,10 +113,3 @@ $target = @{
 }
 
 Publish-Website @target
-
-# The host consumes this marker to drop the retired standalone lobby container.
-$removeMarker = Join-Path $temp 'lobby.remove'
-[System.IO.File]::WriteAllText($removeMarker, '')
-& rsync -az -e $rsyncSsh $removeMarker "${Remote}:triggers/"
-if ($LASTEXITCODE -ne 0) { throw "rsync remove marker (lobby) failed (exit $LASTEXITCODE)" }
-Write-Host 'lobby: remove marker uploaded'

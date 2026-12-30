@@ -600,7 +600,7 @@
           <button id="btnSettingsTitle" class="link-btn" type="button">Settings</button>
         </div>
       </div>
-      <p class="tech-line"><span>WebGL2 renderer</span><i></i><span>WebAssembly engine</span><i></i><span>Procedural audio</span></p>
+      <p class="tech-line"><span>WebGL2 renderer</span><i></i><span>WebAssembly engine</span><i></i><span>Procedural audio</span><i></i><span id="versionLabel">v—</span></p>
     </div>
   </section>
 
@@ -1477,7 +1477,7 @@ const ENGINE_WASM_B64 = 'AGFzbQEAAAABMQhgAAF/YAAAYAN/f38Bf2ABfwF/YAN/f38AYAV/f39
     const PIECE_BUILDERS = [null, buildPawn, buildKnight, buildBishop, buildRook, buildQueen, buildKing];
 
     function buildWorld() {
-      const g = new Geo();
+      const g = new Geo(), monoliths = new Geo();
       const C = {
         light: hexLin('#d9c7a6'), light2: hexLin('#c9b28e'), dark: hexLin('#151b35'), dark2: hexLin('#1d2747'),
         gold: hexLin('#d7a44f'), gold2: hexLin('#f0c373'), goldDark: hexLin('#7a5325'),
@@ -1557,34 +1557,39 @@ const ENGINE_WASM_B64 = 'AGFzbQEAAAABMQhgAAF/YAAAYAN/f38Bf2ABfwF/YAN/f38AYAV/f39
         const x = Math.sin(a) * R, z = Math.cos(a) * R;
         const h = 5.2 + ((k * 7) % 5) * 1.05, w = 1.35 + (k % 2) * .25;
         const B = M4.chain(MT(x, -.95, z), MRY(a));
-        g.box(M4.mul(B, MT(0, .38, 0)), w + .65, .76, 1.6, C.stone2, M.stone);
-        g.box(M4.mul(B, MT(0, .8 + h / 2, 0)), w, h, 1.12, C.stone, M.stone);
-        g.box(M4.mul(B, MT(0, .8 + h + .16, 0)), w + .26, .34, 1.36, C.stone3, M.stone);
+        monoliths.box(M4.mul(B, MT(0, .38, 0)), w + .65, .76, 1.6, C.stone2, M.stone);
+        monoliths.box(M4.mul(B, MT(0, .8 + h / 2, 0)), w, h, 1.12, C.stone, M.stone);
+        monoliths.box(M4.mul(B, MT(0, .8 + h + .16, 0)), w + .26, .34, 1.36, C.stone3, M.stone);
         if (k % 3 === 0) {
-          g.box(M4.chain(B, MT(.35, .8 + h + .72, 0), MRZ(-.16)), w * .72, 1.0, 1.0, C.stone, M.stone);
+          monoliths.box(M4.chain(B, MT(.35, .8 + h + .72, 0), MRZ(-.16)), w * .72, 1.0, 1.0, C.stone, M.stone);
         } else {
-          g.box(M4.mul(B, MT(0, .8 + h + .46, 0)), w * .55, .5, .82, C.stone3, M.stone);
+          monoliths.box(M4.mul(B, MT(0, .8 + h + .46, 0)), w * .55, .5, .82, C.stone3, M.stone);
         }
         const runeC = k % 2 === 0 ? C.gold2 : C.violet;
         for (let r = 0; r < 3; r++) {
           const y = 1.9 + r * (h * .22);
-          g.box(M4.mul(B, MT(0, y, -.575)), w * .44, .09, .025, runeC, [0, .4, 2.6]);
-          g.box(M4.mul(B, MT(0, y + .32, -.575)), w * .2, .32, .025, runeC, [0, .4, 2.0]);
-          g.box(M4.mul(B, MT(-w * .24, y + .16, -.575)), .075, .075, .025, runeC, [0, .4, 2.0]);
-          g.box(M4.mul(B, MT(w * .24, y + .16, -.575)), .075, .075, .025, runeC, [0, .4, 2.0]);
+          monoliths.box(M4.mul(B, MT(0, y, -.575)), w * .44, .09, .025, runeC, [0, .4, 2.6]);
+          monoliths.box(M4.mul(B, MT(0, y + .32, -.575)), w * .2, .32, .025, runeC, [0, .4, 2.0]);
+          monoliths.box(M4.mul(B, MT(-w * .24, y + .16, -.575)), .075, .075, .025, runeC, [0, .4, 2.0]);
+          monoliths.box(M4.mul(B, MT(w * .24, y + .16, -.575)), .075, .075, .025, runeC, [0, .4, 2.0]);
         }
       }
-      // Distant silhouette spires for depth.
+      // Distant silhouette spires for depth (kept separate so near-side ones can be hidden).
+      const spires = [];
       for (let k = 0; k < 20; k++) {
         const a = k / 20 * TAU + .08, R = 23 + (k % 4) * 3.2;
         const x = Math.sin(a) * R, z = Math.cos(a) * R, h = 8 + ((k * 5) % 7) * 2.2, w = 1.6 + (k % 3) * .7;
         const B = M4.chain(MT(x, -.95, z), MRY(a + .3));
-        g.box(M4.mul(B, MT(0, h / 2, 0)), w, h, w, C.stone, M.stoneRough);
-        g.box(M4.mul(B, MT(0, h + .55, 0)), w * .62, 1.6, w * .62, C.stone, M.stoneRough);
-        g.box(M4.mul(B, MT(0, h * .62, -w * .51)), w * .18, h * .3, .05, k % 2 ? C.violet : C.gold, [0, .5, 1.6]);
+        const s = new Geo();
+        s.box(M4.mul(B, MT(0, h / 2, 0)), w, h, w, C.stone, M.stoneRough);
+        s.box(M4.mul(B, MT(0, h + .55, 0)), w * .62, 1.6, w * .62, C.stone, M.stoneRough);
+        s.box(M4.mul(B, MT(0, h * .62, -w * .51)), w * .18, h * .3, .05, k % 2 ? C.violet : C.gold, [0, .5, 1.6]);
+        spires.push({ x, z, geo: s });
       }
-      return g;
+      return { world: g, monoliths, spires };
     }
+    function monolithsVisible(cam) { return Math.hypot(cam.pos[0], cam.pos[2]) < 13.5; }
+    function spireVisible(s, cam) { return s.x * cam.pos[0] + s.z * cam.pos[2] < 0; }
 
     // =========================================================================
     // 4. WebGL2 renderer: PBR, shadows, HDR, bloom, sky, runes, particles
@@ -2153,7 +2158,9 @@ void main() {
 
       // Meshes.
       const worldGeo = buildWorld();
-      R.meshes.world = worldGeo.build(gl);
+      R.meshes.world = worldGeo.world.build(gl);
+      R.meshes.monoliths = worldGeo.monoliths.build(gl);
+      R.meshes.spires = worldGeo.spires.map(s => ({ x: s.x, z: s.z, mesh: s.geo.build(gl) }));
       for (let color = 0; color < 2; color++) for (let kind = 1; kind <= 6; kind++) {
         R.meshes.pieces[color][kind] = PIECE_BUILDERS[kind](color).build(gl);
       }
@@ -2399,6 +2406,8 @@ void main() {
       const gl = R.gl;
       const post = frame.post || {};
       updateCameraMatrices(frame.camera);
+      const showMonoliths = monolithsVisible(frame.camera);
+      const visibleSpires = R.meshes.spires.filter(s => spireVisible(s, frame.camera));
       R.frame = frame;
 
       // ---------- Shadow pass ----------
@@ -2413,6 +2422,8 @@ void main() {
         const p = R.P.depth; gl.useProgram(p.prog);
         gl.uniformMatrix4fv(U(p, 'uVP'), false, R.shadow.vp);
         drawDepthMesh(R.meshes.world, M4.ident());
+        if (showMonoliths) drawDepthMesh(R.meshes.monoliths, M4.ident());
+        for (const s of visibleSpires) drawDepthMesh(s.mesh, M4.ident());
         for (const pc of frame.pieces) {
           if (pc.hidden) continue;
           drawDepthMesh(R.meshes.pieces[pc.color][pc.kind], pieceModel(pc));
@@ -2473,6 +2484,8 @@ void main() {
         gl.uniform1i(U(p, 'uPointCount'), count);
         // World and pieces.
         drawLitMesh(R.meshes.world, M4.ident());
+        if (showMonoliths) drawLitMesh(R.meshes.monoliths, M4.ident());
+        for (const s of visibleSpires) drawLitMesh(s.mesh, M4.ident());
         for (const pc of frame.pieces) {
           if (pc.hidden) continue;
           const mesh = R.meshes.pieces[pc.color][pc.kind];
@@ -2513,6 +2526,7 @@ void main() {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST);
       for (const a of actors) {
         if (a.opaque || a.kind === 'hidden') continue;
+        if (a.insideOnly) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
         if (a.kind === 'rim') {
           const p = R.P.rim; gl.useProgram(p.prog);
           gl.uniformMatrix4fv(U(p, 'uVP'), false, R.vp);
@@ -2535,6 +2549,7 @@ void main() {
         }
         gl.bindVertexArray(a.mesh.vao); gl.drawElements(gl.TRIANGLES, a.mesh.count, gl.UNSIGNED_INT, 0);
       }
+      gl.disable(gl.CULL_FACE);
       // Particles.
       if (R.particles.list.length) {
         const pp = R.P.particle; gl.useProgram(pp.prog);
@@ -3237,7 +3252,7 @@ void main() {
       const fade = u < .5 ? 1 : Math.pow(Math.max(0, 1 - (u - .5) / .5), 1.3);
       const h = (o.height ?? 8) * grow * (o.shrink ? lerp(1, .7, u) : 1);
       const rad = (o.radius ?? 1.1) * (o.taper ? lerp(1.1, .62, u) : 1);
-      out.fxActors.push({ mesh: FX.m.pillar, model: M4.chain(MT(x, o.y ?? .02, z), MS(rad, h, rad)), color: o.color || pal.hot, intensity: (o.intensity ?? 3.8) * .085 * fade, alpha: fade * .88, soft: o.soft ?? 1.15 });
+      out.fxActors.push({ mesh: FX.m.pillar, model: M4.chain(MT(x, o.y ?? .02, z), MS(rad, h, rad)), color: o.color || pal.hot, intensity: (o.intensity ?? 3.8) * .085 * fade, alpha: fade * .88, soft: o.soft ?? 1.15, insideOnly: true });
     }
     function rodModel(p0, p1, r) {
       const d = V3.sub(p1, p0), len = V3.len(d);
@@ -4053,7 +4068,7 @@ void main() {
     // =========================================================================
     const DEG = Math.PI / 180;
     const SIMPLE_CAM = {
-      yaw: 22 * DEG, topTilt: 5 * DEG, gameZoom: 1.08,
+      yaw: 3 * DEG, topTilt: 5 * DEG, gameZoom: 1.08,
       yawJitter: 35 * DEG, tiltMin: 10 * DEG, tiltMax: 20 * DEG, zoom: 1.5, focusY: 2.0,
     };
     const CAM = {
@@ -4946,7 +4961,17 @@ void main() {
       }
     }
 
+    function loadVersion() {
+      const el = $('versionLabel');
+      if (!el || typeof fetch !== 'function') return;
+      fetch('../version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(raw => {
+        const v = raw.trim();
+        if (/^\d+\.\d+\.\d+$/.test(v)) el.textContent = 'v' + v;
+      }).catch(() => {});
+    }
+
     function boot() {
+      loadVersion();
       try {
         initEngine();
         if (!initRenderer()) throw new Error('WebGL2 is not available');

@@ -365,7 +365,7 @@ test('cinematic finishers run 6s to 10s, keep the camera looking down, and bisho
       const d = ${name}({ pal: PAL[0], color: 0, kind: ${i + 1}, tx: 1, tz: -1,
         cam0: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 },
         camEnd: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 }, victim: null });
-      let minMargin = 99, maxFx = 0, fairy = false, arrows = false;
+      let minMargin = 99, maxFx = 0, fairy = false, arrows = false, pillar = false;
       for (let t = 0; t <= d.duration; t += .1) {
         const c = d.camera(t);
         minMargin = Math.min(minMargin, c.pos[1] - c.target[1]);
@@ -374,18 +374,28 @@ test('cinematic finishers run 6s to 10s, keep the camera looking down, and bisho
         maxFx = Math.max(maxFx, out.fxActors.length);
         if (out.litActors.some(a => a.mesh === FX.fairies[0].body)) fairy = true;
         if (out.fxActors.some(a => a.mesh === FX.m.arrow0)) arrows = true;
+        if (out.fxActors.some(a => a.insideOnly)) pillar = true;
       }
-      return { duration: d.duration, minMargin, maxFx, fairy, arrows };
+      return { duration: d.duration, minMargin, maxFx, fairy, arrows, pillar };
     })()`));
     assert.equal(summary.duration, expected[i], `${name} duration`);
     assert.ok(summary.minMargin > 1.0, `${name} camera should stay above its target`);
     assert.ok(summary.maxFx > 0, `${name} should draw effects`);
+    assert.ok(summary.pillar, `${name} light pillars should render inside-only`);
     if (name === 'finisherBishop') assert.ok(summary.fairy && summary.arrows, 'bishop should show the fairy and flying arrows');
   });
   // Rune overlay quad: four vertices of pos(3)+uv(2), not a scrambled 21-float fold.
   const runeQuad = html.match(/gl\.bufferData\(gl\.ARRAY_BUFFER, new Float32Array\(\[([\s\S]*?)\]\), gl\.STATIC_DRAW\);\s*gl\.enableVertexAttribArray\(0\); gl\.vertexAttribPointer\(0, 3, gl\.FLOAT, false, 20, 0\);/);
   assert.ok(runeQuad);
   assert.deepEqual(runeQuad[1].match(/-?\d+(?:\.\d+)?/g).map(Number), [-1, 0, -1, -1, -1, 1, 0, -1, 1, -1, 1, 0, 1, 1, 1, -1, 0, 1, -1, 1]);
+});
+
+test('kajoom shows the deployed version from version.txt in its title tech line', () => {
+  assert.match(html, /<span id="versionLabel">/);
+  assert.match(html, /fetch\('\.\.\/version\.txt', \{ cache: 'no-store' \}\)/);
+  const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(index, /fetch\('version\.txt', \{ cache: 'no-store' \}\)/);
+  assert.match(index, /url\.searchParams\.set\('v', version\)/);
 });
 
 test('simple camera is on by default: top-down gameplay pose and random wide near-level finisher framing', () => {
@@ -402,13 +412,21 @@ test('simple camera is on by default: top-down gameplay pose and random wide nea
     const a = simpleCineCam(cine), b = simpleCineCam(cine);
     const cp = polar(a);
     const drift = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
+    const showGame = monolithsVisible(simpleGameplayCam()), showCine = monolithsVisible(a);
+    const world = buildWorld();
+    const cam = { pos: [0, 5, 20] };
+    const spires = [spireVisible({ x: 0, z: 24 }, cam), spireVisible({ x: 0, z: -24 }, cam)];
     uiSettings.simpleCam = false;
     const off = polar(gameplayCam(0, .74, 1, .55));
     uiSettings.simpleCam = true;
-    return { gp, cp, drift, target: a.target, off };
+    return { gp, cp, drift, target: a.target, off, showGame, showCine, worldParts: [world.world.nv, world.monoliths.nv], spireCount: world.spires.length, spires };
   })()`));
   assert.ok(info.gp.elev > 83 && info.gp.elev < 87, `simple gameplay elevation ${info.gp.elev}`);
-  assert.ok(Math.abs(info.gp.yaw) > 15 && Math.abs(info.gp.yaw) < 30, `simple gameplay yaw ${info.gp.yaw}`);
+  assert.ok(Math.abs(info.gp.yaw) > 2 && Math.abs(info.gp.yaw) < 4.5, `simple gameplay yaw ${info.gp.yaw}`);
+  assert.ok(info.showGame && !info.showCine, 'arena monoliths only show from inside the ring');
+  assert.ok(info.worldParts[0] > 0 && info.worldParts[1] > 0, 'world and monoliths are separate meshes');
+  assert.equal(info.spireCount, 20);
+  assert.deepEqual(info.spires, [false, true], 'only far-side silhouette spires render');
   assert.ok(info.cp.elev >= 10 && info.cp.elev <= 20, `simple finisher elevation ${info.cp.elev}`);
   const relativeYaw = info.cp.yaw - info.gp.yaw;
   assert.ok(relativeYaw >= -35.01 && relativeYaw <= 35.01, `simple finisher relative yaw ${relativeYaw}`);

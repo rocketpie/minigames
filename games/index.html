@@ -66,6 +66,18 @@
   <p>Not a game: <a href="qr/qr.html">QR scanner</a> (camera, nothing uploaded).</p>
   <p>Feel free to play the games, or use them as inspiration. See <a
       href="https://github.com/rocketpie/minigames/blob/main/LICENSE">the license</a>.</p>
+  <script>
+    fetch('version.txt', { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(raw => {
+      const version = raw.trim();
+      if (!/^\d+\.\d+\.\d+$/.test(version)) return;
+      for (const a of document.querySelectorAll('a[href]')) {
+        const url = new URL(a.getAttribute('href'), location.href);
+        if (url.origin !== location.origin) continue;
+        url.searchParams.set('v', version);
+        a.setAttribute('href', url.pathname + url.search + url.hash);
+      }
+    }).catch(() => {});
+  </script>
 </body>
 
 </html>

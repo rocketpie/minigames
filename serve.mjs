@@ -32,6 +32,7 @@ export async function startServer({
   port = 8000,
   root = DEFAULT_ROOT,
   lobby = process.env.LOBBY_URL ?? 'http://127.0.0.1:8080',
+  versionFile = join(root, '..', 'version.txt'),
 } = {}) {
   const lobbyUrl = new URL(lobby);
 
@@ -66,8 +67,9 @@ export async function startServer({
     if (!path.startsWith('/games/')) return res.writeHead(404).end('not found');
     path = path.slice('/games'.length);
     if (path.endsWith('/')) path += 'index.html';
-    const file = join(root, path);
-    if (!file.startsWith(root)) return res.writeHead(403).end('forbidden');
+    const isVersion = path === '/version.txt';
+    const file = isVersion ? versionFile : join(root, path);
+    if (!isVersion && !file.startsWith(root)) return res.writeHead(403).end('forbidden');
     try {
       const body = await readFile(file);
       res.writeHead(200, {
