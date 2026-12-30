@@ -2,15 +2,19 @@
     "build": {
         "dockerfile": "Dockerfile"
     },
-    "runArgs": ["-p", "4133:4133"],
-    "mounts": [
-        {
-            "source": "${localWorkspaceFolder}",
-            "target": "/src",
-            "type": "bind"
+    "remoteUser": "vscode",
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/${localWorkspaceFolderBasename},type=bind",
+    "workspaceFolder": "/workspaces/${localWorkspaceFolderBasename}",
+    "runArgs": [ "-p", "4133:4133" ],
+    "mounts": [],
+     "customizations": {
+        "vscode": {
+            "extensions": [
+                "eamodio.gitlens"
+            ]
         }
-    ],
+    },
     "forwardPorts": [4133],
-    "postCreateCommand": "cd lobby && npm install",
-    "postStartCommand": "opencode service set hostname 0.0.0.0 && opencode service set port 4133 && opencode service start"
+    "postCreateCommand": "git config --global --add safe.directory \"${containerWorkspaceFolder}\" && cd \"${containerWorkspaceFolder}/lobby\" && npm install",
+    "postStartCommand": "opencode service set hostname 0.0.0.0 && opencode service set port 4133 && opencode service set env OPENCODE_TEST_HOME \"${containerWorkspaceFolder}\" && opencode pair"
 }
