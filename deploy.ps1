@@ -1,13 +1,20 @@
 # Publish the website and lobby images to the website host.
 # Requires rsync, ssh, docker and zstd on PATH.
 param(
-    [string]$Remote = 'website-publish@v22017022792944432.nicesrv.de',
+    [string]$HomelabConfigPath = "$HOME/.homelab/website.json",
     [string]$Platform = 'linux/amd64',
     [string]$KeyPath = "$HOME/.ssh/website-publish",
     [ValidateSet('games', 'lobby')]
     [string[]]$Component = @('games', 'lobby')
 )
 $ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path $HomelabConfigPath)) { throw "no homelab config at '$HomelabConfigPath'" }
+$config = Get-Content -Raw -Path $HomelabConfigPath | ConvertFrom-Json
+if (-not $config.hostname -or -not $config.'deploy-user') {
+    throw "homelab config '$HomelabConfigPath' needs hostname and deploy-user"
+}
+$Remote = "$($config.'deploy-user')@$($config.hostname)"
 
 foreach ($tool in 'rsync', 'ssh', 'docker', 'zstd') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool not found on PATH" }
@@ -82,18 +89,20 @@ function Publish-Website([string]$Name, [string]$Context, [int]$Port, [string[]]
         $manifestPath $zst $sha "${Remote}:incoming/$Name/"
     Assert-Ok "rsync artifact ($Name)"
 
-    New-Item -ItemType File -Path $marker -Force | Out-Null
-    rsync -az -e $rsyncSsh $marker "${Remote}:triggers/"
-    Assert-Ok "$Name deploy marker"
+    # The host consumes the marker before doing any work. An empty file is
+    # enough; the filename is the website name.
+    [System.IO.File]::WriteAllText($marker, '')
+    & rsync -az -e $rsyncSsh $marker "${Remote}:triggers/"
+    if ($LASTEXITCODE -ne 0) { throw "rsync deploy marker ($Name) failed (exit $LASTEXITCODE)" }
+    Write-Host "${Name}: marker uploaded; waiting for the host to publish"
 
     Remove-Item $stage -Recurse -Force
-    Write-Host "$Name published"
 }
 
 $targets = @{
     games = @{
         Name = 'website'; Context = (Join-Path $PSScriptRoot 'games'); Port = 80
-        Domains = @('co3d.eu', 'www.co3d.eu')
+        Domains = @('co3d.eu')
     }
     lobby = @{
         Name = 'lobby'; Context = (Join-Path $PSScriptRoot 'lobby'); Port = 8080
