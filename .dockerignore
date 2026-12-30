@@ -1,0 +1,9 @@
+.git
+.devcontainer
+**/node_modules
+**/*.test.mjs
+TODO.md
+README.md
+deploy.ps1
+start.sh
+start-tunnel.sh

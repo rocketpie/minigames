@@ -52,9 +52,9 @@ Kajoom's engine source is [games/kajoom/engine.c](games/kajoom/engine.c); `games
 Not a game: [QR scanner](games/qr/qr.html) opens the camera and decodes QR codes locally; nothing is uploaded. Needs https or localhost.
 
 
-Deploy: `./deploy.ps1` builds and ships two images – `homelab/website` (this page, nginx,
-built from `games/` with `games/Dockerfile`) and `homelab/lobby` (see
-[lobby/HOSTING.md](lobby/HOSTING.md)). `-Component games` or `-Component lobby` ships only one.
+Deploy: `./deploy.ps1` builds and ships one image – `homelab/website` (this page, nginx,
+and the lobby at `/lobby/`), built from the repo root with `Dockerfile` (see
+[lobby/HOSTING.md](lobby/HOSTING.md)).
 
 Preview, and share to your phone:
 
@@ -65,9 +65,9 @@ Preview, and share to your phone:
 `serve.mjs` uses the first path segment for routing: `/` redirects to `/games/`, everything
 under `/games/` is static, and everything under `/lobby/` is proxied to `127.0.0.1:8080`
 after stripping the prefix (`/lobby/challenge` → `/challenge`, `/lobby/ws` → `/ws`).
-`start-tunnel.sh` starts the dev lobby on :8080 unless `/healthz` already answers (e.g. the
-lobby container). The production containers are unchanged: nginx still listens on :80 and
-the lobby on :8080.
+`start-tunnel.sh` starts the dev lobby on :8080 unless `/healthz` already answers.
+In production the same layout lives in the single website container: nginx listens on :80
+and proxies `/lobby/` to the Node lobby on `127.0.0.1:8080`.
 
 Run the game logic tests:
 

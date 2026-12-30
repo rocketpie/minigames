@@ -9,12 +9,8 @@ logic stays in each browser.
     PORT=8080 node server.mjs      # http://localhost:8080
     node --test                    # relay + HTTP/WS tests
 
-Docker (listens on `:8080`):
-
-    docker build -t minigames-lobby .
-    docker run -d -p 8080:8080 --restart unless-stopped minigames-lobby
-
-Reverse proxy, TLS, hardening and operating notes: [HOSTING.md](HOSTING.md).
+In production the lobby runs inside the website container at `/lobby/` (listens on
+`127.0.0.1:8080`). Container, hardening and operating notes: [HOSTING.md](HOSTING.md).
 
 Behind a reverse proxy the WebSocket upgrade must pass through (nginx):
 

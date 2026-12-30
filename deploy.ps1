@@ -1,11 +1,9 @@
-# Publish the website and lobby images to the website host.
+# Publish the website image (games + lobby) to the website host.
 # Requires rsync, ssh, docker and zstd on PATH.
 param(
     [string]$HomelabConfigPath = "$HOME/.homelab/website.json",
     [string]$Platform = 'linux/amd64',
-    [string]$KeyPath = "$HOME/.ssh/website-publish",
-    [ValidateSet('games', 'lobby')]
-    [string[]]$Component = @('games', 'lobby')
+    [string]$KeyPath = "$HOME/.ssh/website-publish"
 )
 $ErrorActionPreference = 'Stop'
 
@@ -99,19 +97,17 @@ function Publish-Website([string]$Name, [string]$Context, [int]$Port, [string[]]
     Remove-Item $stage -Recurse -Force
 }
 
-$targets = @{
-    games = @{
-        Name = 'website'; Context = (Join-Path $PSScriptRoot 'games'); Port = 80
-        Domains = @('co3d.eu')
-    }
-    lobby = @{
-        Name = 'lobby'; Context = (Join-Path $PSScriptRoot 'lobby'); Port = 8080
-        Domains = @('lobby.co3d.eu')
-        Runtime = @{ memory = '128m'; pids = 64 }
-    }
+$target = @{
+    Name = 'website'; Context = $PSScriptRoot; Port = 80
+    Domains = @('co3d.eu')
+    Runtime = @{ memory = '128m'; pids = 64 }
 }
 
-foreach ($name in $Component) {
-    $target = $targets[$name]
-    Publish-Website @target
-}
+Publish-Website @target
+
+# The host consumes this marker to drop the retired standalone lobby container.
+$removeMarker = Join-Path $temp 'lobby.remove'
+[System.IO.File]::WriteAllText($removeMarker, '')
+& rsync -az -e $rsyncSsh $removeMarker "${Remote}:triggers/"
+if ($LASTEXITCODE -ne 0) { throw "rsync remove marker (lobby) failed (exit $LASTEXITCODE)" }
+Write-Host 'lobby: remove marker uploaded'

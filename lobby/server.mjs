@@ -31,7 +31,7 @@ const securityHeaders = (host) => ({
     "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
     "script-src 'self'; connect-src 'self'" +
     (host ? ` ws://${host} wss://${host}` : '') +
-    " wss://lobby.co3d.eu ws://localhost:8080; " +
+    " ws://localhost:8080; " +
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
 });
 
@@ -66,7 +66,7 @@ export async function startServer(options = {}) {
   const allowedOrigins = new Set(Array.isArray(options.allowedOrigins)
     ? options.allowedOrigins
     : envList('ALLOWED_ORIGINS',
-      'https://lobby.co3d.eu,https://co3d.eu,' +
+      'https://co3d.eu,' +
       'http://localhost:8080,http://localhost:8000,http://127.0.0.1:8080,http://127.0.0.1:8000'));
 
   const originAllowed = (origin, host) =>

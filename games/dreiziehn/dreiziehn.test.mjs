@@ -447,7 +447,7 @@ test('the multiplayer button opens the lobby with the game as return url', () =>
     'http://localhost:8080/?return=http%3A%2F%2Flocalhost%3A8000%2Fdreiziehn%2Fdreiziehn.html&maxPlayers=4&game=Dreiziehn',
   );
   assert.equal(run('defaultLobbyWs()'), 'ws://localhost:8080/ws');
-  assert.equal(run('safeLobby("wss://lobby.co3d.eu/ws")'), 'wss://lobby.co3d.eu/ws');
+  assert.equal(run('safeLobby("wss://lobby.co3d.eu/ws")'), '');
   assert.equal(run('safeLobby("ws://localhost:8080/ws")'), 'ws://localhost:8080/ws');
   assert.equal(run('safeLobby("wss://evil.example/ws")'), '');
 });
