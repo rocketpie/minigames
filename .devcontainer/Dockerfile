@@ -16,5 +16,5 @@ RUN curl -fsSL -o /usr/local/bin/cloudflared \
 
 # nodejs runs the game logic tests; npm installs the lobby relay deps.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends nodejs npm \
+ && apt-get install -y --no-install-recommends dos2unix nodejs npm \
  && rm -rf /var/lib/apt/lists/*

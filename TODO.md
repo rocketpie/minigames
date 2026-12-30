@@ -4,3 +4,8 @@
   `serve.mjs` doesn't expose `2048.test.mjs` / `icewall.test.mjs` publicly.
   Keep `games/` as the public root only.
 
+
+# PROD
+- move lobby into single container as well.
+- drop lobby.~ container
+
