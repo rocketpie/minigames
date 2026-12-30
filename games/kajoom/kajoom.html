@@ -657,6 +657,10 @@
         <div><b>Camera shake</b><span>Impact rumble during finishers and checkmate blows.</span></div>
         <button class="switch" id="setShake" type="button" role="switch" aria-checked="true" aria-label="Camera shake"></button>
       </div>
+      <div class="setting-row">
+        <div><b>Simple camera</b><span>Fixed top-down board view. Finishers swing to a random wide, near-level angle.</span></div>
+        <button class="switch" id="setSimple" type="button" role="switch" aria-checked="true" aria-label="Simple camera"></button>
+      </div>
       <div class="sheet-actions"><button class="btn primary" type="button" data-close="settingsModal">Done</button></div>
     </div>
   </div>
@@ -670,12 +674,12 @@
       <div class="manual-grid">
         <div class="manual-item"><div class="mi-glyph">♙</div><div><b>Starfall Lance</b><span>Spectral lances spear the victim from the heavens.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♘</div><div><b>Tempest Drake</b><span>A storm dragon spirals down and tears through the target.</span></div></div>
-        <div class="manual-item"><div class="mi-glyph">♗</div><div><b>Seraph's Edict</b><span>A sword of judgment falls from a heavenly seal.</span></div></div>
+        <div class="manual-item"><div class="mi-glyph">♗</div><div><b>Seraph's Edict</b><span>A guardian fairy looses a rain of arrows, then a sword of judgment falls.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♖</div><div><b>Titan's Verdict</b><span>An astral colossus brings down a world-breaking hammer.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♕</div><div><b>Eclipse Requiem</b><span>A captive eclipse swells, devours the light and detonates.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♔</div><div><b>Solar Catastrophe</b><span>A crowned sun and divine blade remake the board in fire.</span></div></div>
       </div>
-      <p class="manual-tip">Camera: drag to orbit, scroll or pinch to zoom, right-click or double-click the arena to reset the view. Keys: <b>U</b> undo, <b>N</b> new game, <b>M</b> mute, <b>Esc</b> deselect or close, <b>Space</b> skips a finisher.</p>
+      <p class="manual-tip">Camera: turn <b>Simple camera</b> off in settings for free orbit (drag, scroll or pinch to zoom, right-click or double-click to reset). Keys: <b>U</b> undo, <b>N</b> new game, <b>M</b> mute, <b>Esc</b> deselect or close, <b>Space</b> skips a finisher.</p>
       <div class="sheet-actions"><button class="btn primary" type="button" data-close="helpModal">Understood</button></div>
     </div>
   </div>
@@ -2119,7 +2123,12 @@ void main() {
       gl.bindVertexArray(R.runeVao);
       const qb = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, qb);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, 0, -1, -1, -1, 1, 0, -1, 1, -1, 1, 1, 1, 0, 1, 1, -1, 0, 1, -1, 1]), gl.STATIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+        -1, 0, -1, -1, -1,
+        1, 0, -1, 1, -1,
+        1, 0, 1, 1, 1,
+        -1, 0, 1, -1, 1,
+      ]), gl.STATIC_DRAW);
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
       gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
       const qib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, qib);
@@ -2726,7 +2735,7 @@ void main() {
       };
     })();
 
-    const FX = { m: {}, dragons: [], wings: [], swords: [], crowns: [], titans: [], hammers: [] };
+    const FX = { m: {}, dragons: [], wings: [], swords: [], crowns: [], titans: [], hammers: [], fairies: [] };
 
     function gradientTubeGeo(stops, segs = 24) {
       const g = new Geo(); const base = g.nv;
@@ -2942,6 +2951,62 @@ void main() {
       g.torus(M4.chain(MT(2.44, 4.26, .03), MRZ(-.4)), .39, .065, 16, 6, pal.gold, mGold);
       return g;
     }
+    function buildFairyGeo(pal) {
+      const g = new Geo(), mGlow = [.08, .38, 1.65], mSkin = [0, .5, 1.05], mGold = [1, .24, .25], mHair = [.05, .45, .95];
+      // Flowing gown, torso and head.
+      g.lathe([[0, 0], [.56, 0], [.5, .12], [.34, .55], [.24, 1.05], [.17, 1.42], [.22, 1.58]], 18, pal.main, mGlow);
+      g.lathe([[.19, 1.55], [.25, 1.75], [.24, 1.98], [.16, 2.14], [.1, 2.18]], 14, pal.soft, mGlow);
+      g.torus(MT(0, 1.57, 0), .21, .035, 20, 6, pal.gold, mGold);
+      g.torus(MT(0, .09, 0), .5, .028, 24, 6, pal.soft, mGlow);
+      g.tube([0, 1.55, .22], [0, .85, .58], .11, .025, 8, pal.soft, mGlow);
+      g.tube([.16, 1.5, .2], [.32, .95, .62], .07, .02, 7, pal.main, mGlow);
+      g.tube([-.16, 1.5, .2], [-.32, .95, .62], .07, .02, 7, pal.main, mGlow);
+      g.sphereAt(0, 2.46, 0, .23, .26, .23, pal.hot, mSkin, { segs: 14, rings: 8 });
+      g.sphereAt(0, 2.57, .06, .25, .2, .25, pal.deep, mHair, { segs: 14, rings: 7 });
+      for (const sx of [-1, 1]) {
+        g.tube([sx * .2, 2.5, .13], [sx * .27, 2.15, .36], .085, .055, 7, pal.deep, mHair);
+        g.tube([sx * .27, 2.15, .36], [sx * .24, 1.62, .5], .055, .015, 7, pal.main, mHair);
+        g.sphereAt(sx * .105, 2.48, -.205, .035, .045, .025, pal.deep, [0, .4, .2], { segs: 8, rings: 5 });
+      }
+      // Tiara.
+      g.torus(MT(0, 2.68, 0), .19, .028, 20, 6, pal.gold, mGold);
+      for (let k = 0; k < 5; k++) {
+        const a = k / 5 * TAU, cs = Math.cos(a), sn = Math.sin(a), hi = k % 2 === 0 ? .24 : .13;
+        g.tube([cs * .17, 2.7, sn * .17], [cs * .2, 2.7 + hi, sn * .2], .035, .008, 6, pal.hot, mGlow);
+      }
+      // Arms drawing a luminous bow in front (-Z).
+      g.tube([-.22, 2.06, 0], [-.5, 1.94, -.2], .065, .05, 8, pal.soft, mGlow);
+      g.tube([-.5, 1.94, -.2], [-.3, 1.85, -.48], .05, .04, 8, pal.soft, mGlow);
+      g.tube([.22, 2.06, 0], [.48, 1.98, -.1], .065, .05, 8, pal.soft, mGlow);
+      g.tube([.48, 1.98, -.1], [.02, 1.86, -.38], .05, .04, 8, pal.soft, mGlow);
+      const bow = [[0, 1.12, -.46], [-.26, 1.45, -.48], [-.36, 1.85, -.5], [-.26, 2.24, -.48], [0, 2.58, -.46]];
+      for (let i = 0; i < bow.length - 1; i++) g.tube(bow[i], bow[i + 1], .04, .032, 7, pal.gold, mGold);
+      g.tube(bow[0], bow[bow.length - 1], .012, .012, 5, pal.hot, mGlow);
+      return g;
+    }
+    function buildFairyWing(pal, mirror) {
+      const g = new Geo(), X = mirror ? -1 : 1;
+      const lobes = [[1.1, 1.85, .42], [.68, 2.3, .5], [.24, 2.2, .42], [-.22, 1.68, .32]];
+      for (const [ang, len, wid] of lobes) {
+        const dir = [X * Math.cos(ang), Math.sin(ang), .12];
+        const perp = [-X * Math.sin(ang) * wid, Math.cos(ang) * wid, .06];
+        const tip = [dir[0] * len, dir[1] * len, dir[2] * len];
+        const m1 = [dir[0] * len * .52 + perp[0], dir[1] * len * .52 + perp[1], dir[2] * len * .52 + perp[2]];
+        const m2 = [dir[0] * len * .52 - perp[0], dir[1] * len * .52 - perp[1], dir[2] * len * .52 - perp[2]];
+        fxTri(g, [0, 0, 0], m1, tip, pal.soft, pal.main, pal.deep, .72, .42, .12);
+        fxTri(g, [0, 0, 0], tip, m2, pal.soft, pal.deep, pal.main, .72, .12, .42);
+        g.tube([0, 0, .02], tip, .045, .012, 5, pal.hot, [0, 1, 0], { alpha: .8 });
+      }
+      return g;
+    }
+    function buildArrowGeo(pal) {
+      const g = new Geo(), m = [0, 1, 0];
+      g.tube([0, -.72, 0], [0, .52, 0], .035, .03, 6, pal.hot, m, { alpha: 1 });
+      g.lathe([[.11, .48], [.12, .6], [0, .98]], 6, pal.soft, m, { alpha: 1 });
+      fxTri(g, [0, -.68, 0], [0, -.34, 0], [.15, -.48, 0], pal.main, pal.soft, pal.deep, .85, .5, .1);
+      fxTri(g, [0, -.68, 0], [-.15, -.48, 0], [0, -.34, 0], pal.main, pal.deep, pal.soft, .85, .1, .5);
+      return g;
+    }
     function buildShardGeo() {
       const g = new Geo(), W = [1, 1, 1], m = [0, 1, 0];
       const A = [.55, .1, .1], B = [-.3, .45, .2], C = [-.25, -.1, .5], D = [0, -.4, -.45];
@@ -2974,6 +3039,12 @@ void main() {
         FX.dragons[s] = { body: dr.body.build(gl), wingL: dr.wingL.build(gl), wingR: dr.wingR.build(gl) };
         FX.titans[s] = buildTitanGeo(pal).build(gl);
         FX.hammers[s] = buildHammerGeo(pal).build(gl);
+        FX.fairies[s] = {
+          body: buildFairyGeo(pal).build(gl),
+          wingL: buildFairyWing(pal, true).build(gl),
+          wingR: buildFairyWing(pal, false).build(gl),
+        };
+        FX.m['arrow' + s] = buildArrowGeo(pal).build(gl);
       }
       FX.m.shard = buildShardGeo().build(gl);
     }
@@ -3221,48 +3292,55 @@ void main() {
     // ---- PAWN · Starfall Lance ----
     function finisherPawn(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 2.35, IMP = 1.42, kill = makeImpactKill(ctx), events = [];
+      const D = 6.0, IMP = 3.9, FALL = .34, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const lances = [
-        { dx: -.46, dz: .34, t: .62, big: false }, { dx: .48, dz: .3, t: .76, big: false },
-        { dx: .42, dz: -.42, t: .9, big: false }, { dx: -.4, dz: -.38, t: 1.05, big: false },
+        { dx: -.46, dz: .34, t: 1.75, big: false }, { dx: .48, dz: .3, t: 2.2, big: false },
+        { dx: .42, dz: -.42, t: 2.65, big: false }, { dx: -.4, dz: -.38, t: 3.1, big: false },
         { dx: 0, dz: 0, t: IMP, big: true },
       ];
-      at(0, () => { Sound.riser(IMP, .86, .12); Sound.duck(.2, D - .4); });
-      at(.2, () => { showFinisherCard(ctx.kind, color); Sound.bell(880, .045, 1.0); });
-      at(IMP - .22, () => hideFinisherCard(false));
-      lances.forEach(l => at(l.t, () => {
+      at(0, () => { Sound.riser(IMP, .86, .12); Sound.duck(.16, D - .5); });
+      at(.25, () => { showFinisherCard(ctx.kind, color); Sound.bell(880, .045, 1.4); });
+      at(IMP - .28, () => hideFinisherCard(false));
+      lances.forEach((l, i) => at(l.t, () => {
         if (l.big) {
           kill(true, 1.15);
           screenKick({ flash: .96, chroma: .62, zoomBlur: .052, shake: 1.0 });
-          Sound.impact(1.2, 1.0); Sound.bell(1046.5, .085, 1.5);
+          Sound.impact(1.2, 1.0); Sound.bell(1046.5, .085, 1.8);
         } else {
-          Sound.impact(.26, 1.65); screenKick({ shake: .22 });
-          sparkRing([tx + l.dx, .16, tz + l.dz], pal, .18, 10, { speed: 2.6, life: [.22, .62] });
+          Sound.impact(.26, 1.65); Sound.bell(1174.7 + i * 110, .025, .8);
+          screenKick({ shake: .22 });
+          sparkRing([tx + l.dx, .16, tz + l.dz], pal, .18, 12, { speed: 2.6, life: [.22, .62] });
         }
       }));
+      at(IMP + .35, () => {
+        Sound.impact(.55, 1.25); screenKick({ shake: .5, flash: .16 });
+        sparkRing([tx, .18, tz], pal, 1.2, 26, { speed: 4.4, life: [.4, 1.2] });
+      });
       const keys = [
         cam0Key(ctx),
-        { t: .26, pos: [tx - 1.6, 2.3, tz + 4.3 * s], target: [tx, 1.0, tz], fov: .62 },
-        { t: .82, pos: [tx + 2.4, 1.45, tz + 4.4 * s], target: [tx, 2.6, tz], fov: .68 },
-        { t: IMP - .1, pos: [tx - 2.0, 1.15, tz + 3.35 * s], target: [tx, .95, tz], fov: .6 },
-        { t: IMP + .12, pos: [tx - 2.9, 1.8, tz + 4.9 * s], target: [tx, 1.35, tz], fov: .7 },
-        { t: 2.0, pos: [tx + 1.5, 2.4, tz + 5.6 * s], target: [tx, .9, tz], fov: .68 },
+        { t: .5, pos: [tx - 1.8, 4.6, tz + 7.2 * s], target: [tx, 1.4, tz], fov: .72 },
+        { t: 1.5, pos: [tx + 3.2, 3.4, tz + 6.2 * s], target: [tx, 1.5, tz], fov: .72 },
+        { t: 2.6, pos: [tx - 2.8, 2.7, tz + 4.8 * s], target: [tx, 1.1, tz], fov: .66 },
+        { t: IMP - .25, pos: [tx - 1.8, 2.6, tz + 3.8 * s], target: [tx, 1.0, tz], fov: .62 },
+        { t: IMP + .15, pos: [tx - 3.4, 4.2, tz + 6.8 * s], target: [tx, 1.7, tz], fov: .76 },
+        { t: 5.0, pos: [tx + 3.0, 3.8, tz + 6.6 * s], target: [tx, 1.0, tz], fov: .7 },
         camEndKey(ctx, D),
       ];
-      let lastTrail = 0;
+      let lastEmber = 0;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          makeRune(out, t, .14, 1.85, tx, tz, pal, { r: 1.86, alpha: .95, intensity: 2.25, spin: 1.15, grow: .3 });
+          makeRune(out, t, .14, 4.4, tx, tz, pal, { r: 1.86, alpha: .95, intensity: 2.25, spin: 1.15, grow: .3 });
           for (const l of lances) {
-            const u = (t - (l.t - .22)) / .22;
-            if (u < 0 || t > l.t + .48) continue;
+            const fadeDur = l.big ? .85 : .6;
+            const u = (t - (l.t - FALL)) / FALL;
+            if (u < 0 || t > l.t + fadeDur) continue;
             const landed = t - l.t, after = landed > 0 ? landed : 0;
             const y = landed >= 0 ? .06 : lerp(10.5, .06, easeInCubic(clamp01(u)));
             const sc = l.big ? 1.65 : .82;
-            const a = Math.min(1, u / .25) * (landed > 0 ? Math.max(0, 1 - after / .45) : 1);
+            const a = Math.min(1, u / .25) * (landed > 0 ? Math.max(0, 1 - after / fadeDur) : 1);
             const M = M4.chain(MT(tx + l.dx, y, tz + l.dz), MRY(l.dx * 1.7 + t * .4), MRZ(-l.dx * 1.1 + l.dz * .5), MS(sc));
             out.fxActors.push({ mesh: FX.m['lance' + color], model: M, color: [1, 1, 1], intensity: 2.8 + (l.big ? .9 : 0), alpha: Math.min(1, a * 1.4) });
             if (l.big && landed < 0) {
@@ -3270,17 +3348,26 @@ void main() {
             }
           }
           if (t >= IMP) {
-            makeShock(out, t, IMP, tx, tz, 4.1, pal, { dur: .72 });
-            makeShock(out, t, IMP + .08, tx, tz, 5.0, pal, { dur: .82, alpha: .9 });
-            makePillar(out, t, IMP, .68, tx, tz, pal, { radius: 1.15, height: 8.6, intensity: 4.2, color: pal.hot });
+            makeShock(out, t, IMP, tx, tz, 4.1, pal, { dur: 1.05 });
+            makeShock(out, t, IMP + .12, tx, tz, 5.2, pal, { dur: 1.2, alpha: .9 });
+            makeShock(out, t, IMP + .4, tx, tz, 6.2, pal, { dur: 1.35, alpha: .55 });
+            makePillar(out, t, IMP, 1.15, tx, tz, pal, { radius: 1.15, height: 8.6, intensity: 4.2, color: pal.hot });
+            makePillar(out, t, IMP + .12, .85, tx, tz, pal, { radius: .68, height: 10.2, intensity: 4.1, color: pal.soft });
           }
-          const fl = t >= IMP ? Math.exp(-(t - IMP) * 5.2) : 0;
+          const fl = t >= IMP ? Math.exp(-(t - IMP) * 3.2) : 0;
           if (fl > .01) {
             out.lights.push({ pos: [tx, 1.5, tz], color: colScale(pal.hot, 34 * fl) });
-            out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 20 * Math.exp(-(t - IMP) * 3)) });
+            out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 20 * Math.exp(-(t - IMP) * 2.2)) });
           }
-          if (t > IMP - .25 && t < IMP) {
-            for (let i = 0; i < 3; i++) spawnParticle(tx + rnd(.35, -.35), rnd(6.5, 3.5), tz + rnd(.35, -.35), rnd(.25, -.25), -7, rnd(.25, -.25), { life: rnd(.45, .25), size: rnd(.14, .06), color: pal.hot, bright: 5, drag: .4 });
+          if ((t > IMP - .35 && t < IMP) || (t > IMP && t < IMP + 1.8)) {
+            lastEmber += 2.4;
+            while (lastEmber >= 1) {
+              lastEmber -= 1;
+              const after = t >= IMP;
+              spawnParticle(tx + rnd(.55, -.55), after ? rnd(1.2, .1) : rnd(6.5, 3.5), tz + rnd(.55, -.55),
+                rnd(.35, -.35), after ? rnd(2.4, .6) : rnd(.25, -.25), rnd(.35, -.35),
+                { life: rnd(1.3, .55), size: rnd(.13, .04), color: pick([pal.hot, pal.main, pal.soft]), bright: 4.6, drag: .8, grav: after ? .5 : -.3, grow: .3 });
+            }
           }
           return out.env;
         },
@@ -3291,57 +3378,58 @@ void main() {
     // ---- KNIGHT · Tempest Drake ----
     function finisherKnight(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 2.86, IMP = 1.62, kill = makeImpactKill(ctx), events = [], bolts = [];
+      const D = 6.8, IMP = 4.35, SP0 = .5, SP1 = 3.1, EXIT = 5.2, kill = makeImpactKill(ctx), events = [], bolts = [];
       const at = (t, fn) => events.push({ t, fn });
       const addBolt = (t0, x0, z0, x1, z1, heavy = false, y1 = .45) => {
         bolts.push({ t0, dur: heavy ? .26 : .2, heavy, pts: makeBoltPath([x0, heavy ? 9.2 : 7.6, z0], [x1, y1, z1], heavy ? 8 : 6, heavy ? .85 : .6) });
         at(t0, () => { Sound.thunder(heavy ? .72 : .22); screenKick({ flash: heavy ? .3 : .09, chroma: heavy ? .22 : .06, shake: heavy ? .3 : .09 }); });
       };
-      at(0, () => { Sound.riser(IMP, .82, .12); Sound.duck(.18, D - .5); });
-      at(.22, () => { showFinisherCard(ctx.kind, color); });
-      at(1.44, () => hideFinisherCard(false));
-      addBolt(.34, tx - 3.4, tz - 2.2 * s, tx - 2.6, tz - 1.4 * s);
-      addBolt(.65, tx + 3.8, tz - 1.0 * s, tx + 2.8, tz - .3 * s);
-      addBolt(.92, tx - 1.2, tz + 3.6 * s, tx - .5, tz + 2.8 * s);
-      addBolt(1.2, tx + 1.8, tz + 2.2 * s, tx + .8, tz + 1.1 * s);
-      addBolt(1.46, tx, tz, tx, tz, true, .6);
-      at(IMP - .02, () => {
+      at(0, () => { Sound.riser(IMP, .82, .12); Sound.duck(.14, D - .5); });
+      at(.25, () => { showFinisherCard(ctx.kind, color); });
+      at(IMP - .3, () => hideFinisherCard(false));
+      addBolt(.65, tx - 3.4, tz - 2.2 * s, tx - 2.6, tz - 1.4 * s);
+      addBolt(1.1, tx + 3.8, tz - 1.0 * s, tx + 2.8, tz - .3 * s);
+      addBolt(1.55, tx - 1.2, tz + 3.6 * s, tx - .5, tz + 2.8 * s);
+      addBolt(2.0, tx + 1.8, tz + 2.2 * s, tx + .8, tz + 1.1 * s);
+      addBolt(2.5, tx - 3.0, tz + 1.8 * s, tx - 2.2, tz + 1.0 * s);
+      addBolt(IMP - .15, tx, tz, tx, tz, true, .6);
+      at(SP1 - .15, () => Sound.riser(1.1, 1.6, .11));
+      at(IMP, () => {
         kill(true, 1.35);
         screenKick({ flash: .95, chroma: .88, zoomBlur: .068, shake: 1.28 });
         Sound.impact(1.3, 1.05); Sound.thunder(1.1);
       });
-      at(1.1, () => { Sound.riser(.52, 1.6, .11); });
       const spiral = u => {
-        const ang = -2.6 + 3.4 * u, rad = 7.7 - 5.0 * u;
-        return [tx + Math.cos(ang) * rad, 7.4 - 3.7 * u - .35 * Math.sin(u * Math.PI), tz + Math.sin(ang) * rad * .85];
+        const ang = -2.7 + 5.4 * u, rad = 8.2 - 5.4 * u;
+        return [tx + Math.cos(ang) * rad, 8.2 - 4.2 * u - .4 * Math.sin(u * Math.PI), tz + Math.sin(ang) * rad * .85];
       };
-      const Pstart = spiral(1), Ptarget = [tx, .55, tz], Pexit = [tx - 2.6, 8.6, tz - 3.4 * s];
+      const Pstart = spiral(1), Ptarget = [tx, .55, tz], Pexit = [tx - 2.8, 8.4, tz - 3.6 * s];
       const posAt = t => {
-        if (t <= .28) return spiral(0);
-        if (t <= 1.14) return spiral((t - .28) / .86);
+        if (t <= SP0) return spiral(0);
+        if (t <= SP1) return spiral((t - SP0) / (SP1 - SP0));
         if (t <= IMP) {
-          const u = (t - 1.14) / (IMP - 1.14), e = Math.pow(u, 2.1);
+          const u = (t - SP1) / (IMP - SP1), e = Math.pow(u, 2.1);
           return [lerp(Pstart[0], Ptarget[0], e), lerp(Pstart[1], Ptarget[1], e), lerp(Pstart[2], Ptarget[2], e)];
         }
-        const u = clamp01((t - IMP) / .75), e = 1 - Math.pow(1 - u, 2.4);
+        const u = clamp01((t - IMP) / .85), e = 1 - Math.pow(1 - u, 2.4);
         return [lerp(Ptarget[0], Pexit[0], e), lerp(Ptarget[1], Pexit[1], e), lerp(Ptarget[2], Pexit[2], e)];
       };
       const keys = [
         cam0Key(ctx),
-        { t: .34, pos: [tx - 4.6, 2.9, tz + 6.5 * s], target: [tx, 2.9, tz], fov: .75 },
-        { t: .9, pos: [tx - 4.8, 3.2, tz + 5.2 * s], target: [tx + .2, 3.05, tz + .2], fov: .76 },
-        { t: 1.22, pos: [tx - 4.6, 2.15, tz + 4.6 * s], target: [tx + .3, 2.25, tz + .3], fov: .72 },
-        { t: IMP - .04, pos: [tx - 2.0, 1.3, tz + 4.0 * s], target: [tx, .95, tz], fov: .64 },
-        { t: IMP + .11, pos: [tx - 3.2, 1.8, tz + 5.4 * s], target: [tx, 1.25, tz], fov: .72 },
-        { t: 2.25, pos: [tx + 2.2, 2.6, tz + 6.2 * s], target: [tx, 1.4, tz], fov: .7 },
+        { t: .6, pos: [tx - 5.6, 5.6, tz + 7.6 * s], target: [tx, 2.6, tz], fov: .8 },
+        { t: 1.7, pos: [tx + 5.4, 6.0, tz + 7.6 * s], target: [tx, 2.9, tz], fov: .82 },
+        { t: 2.8, pos: [tx - 5.2, 5.2, tz + 6.8 * s], target: [tx, 2.4, tz], fov: .78 },
+        { t: 3.7, pos: [tx - 3.4, 3.8, tz + 5.4 * s], target: [tx, 1.8, tz], fov: .74 },
+        { t: IMP - .18, pos: [tx - 2.2, 2.8, tz + 4.4 * s], target: [tx, 1.0, tz], fov: .64 },
+        { t: IMP + .18, pos: [tx - 3.8, 3.8, tz + 6.4 * s], target: [tx, 1.6, tz], fov: .76 },
+        { t: 5.8, pos: [tx + 3.0, 4.0, tz + 6.8 * s], target: [tx, 1.1, tz], fov: .72 },
         camEndKey(ctx, D),
       ];
-      let lastTrail = 0;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          makeRune(out, t, .12, 1.85, tx, tz, pal, { r: 2.15, alpha: .95, intensity: 2.3, spin: 1.35, grow: .25 });
+          makeRune(out, t, .15, 4.8, tx, tz, pal, { r: 2.15, alpha: .95, intensity: 2.3, spin: 1.35, grow: .25 });
           for (const b of bolts) {
             const u = (t - b.t0) / b.dur;
             if (u < 0 || u > 1) continue;
@@ -3351,16 +3439,16 @@ void main() {
             }
             out.lights.push({ pos: b.pts[b.pts.length - 1], color: colScale(pal.main, 16 * (1 - u)) });
           }
-          if (t >= .28 && t <= 2.36) {
-            const p = posAt(t), p2 = posAt(Math.min(2.42, t + .035));
+          if (t >= SP0 && t <= EXIT) {
+            const p = posAt(t), p2 = posAt(Math.min(EXIT, t + .035));
             let dir = V3.sub(p2, p);
             if (V3.len(dir) < 1e-4) dir = [0, 1, 0]; else dir = V3.norm(dir);
-            const fadeIn = smoothstep(clamp01((t - .28) / .14)), fadeOut = 1 - smoothstep(clamp01((t - 2.05) / .3));
+            const fadeIn = smoothstep(clamp01((t - SP0) / .25)), fadeOut = 1 - smoothstep(clamp01((t - (EXIT - .55)) / .5));
             const fade = fadeIn * fadeOut;
-            const roll = t <= 1.14 ? .38 * Math.sin(clamp01((t - .28) / .86) * Math.PI * .5) : (t <= IMP ? .12 * (1 - (t - 1.14) / (IMP - 1.14)) : 0);
+            const roll = t <= SP1 ? .38 * Math.sin(clamp01((t - SP0) / (SP1 - SP0)) * Math.PI * .5) : (t <= IMP ? .12 * (1 - (t - SP1) / (IMP - SP1)) : 0);
             const bodyM = M4.mul(M4.facing(p, dir, .88), MRZ(roll));
-            const flapAmp = t < 1.14 ? .52 : (t < IMP ? .16 : .42);
-            const flap = .12 + Math.sin(t * (t < 1.14 ? 15 : 21)) * flapAmp;
+            const flapAmp = t < SP1 ? .52 : (t < IMP ? .16 : .42);
+            const flap = .12 + Math.sin(t * (t < SP1 ? 15 : 21)) * flapAmp;
             const dset = FX.dragons[color];
             out.fxActors.push({ mesh: dset.body, model: bodyM, color: [1, 1, 1], intensity: 3.3, alpha: fade * .95 });
             out.fxActors.push({ mesh: dset.wingR, model: M4.chain(bodyM, MT(.3, .22, -.48), MRZ(flap)), color: [1, 1, 1], intensity: 2.7, alpha: fade * .95 });
@@ -3373,10 +3461,12 @@ void main() {
             }
           }
           if (t >= IMP) {
-            makeShock(out, t, IMP, tx, tz, 4.9, pal, { dur: .74 });
-            makeShock(out, t, IMP + .07, tx, tz, 3.4, pal, { dur: .68, color: pal.hot, alpha: 1 });
-            makePillar(out, t, IMP, .58, tx, tz, pal, { radius: 1.35, height: 9.2, intensity: 4, color: pal.hot });
-            const fl = Math.exp(-(t - IMP) * 5);
+            makeShock(out, t, IMP, tx, tz, 4.9, pal, { dur: 1.2 });
+            makeShock(out, t, IMP + .1, tx, tz, 3.6, pal, { dur: 1.05, color: pal.hot, alpha: 1 });
+            makeShock(out, t, IMP + .38, tx, tz, 6.4, pal, { dur: 1.45, alpha: .55 });
+            makePillar(out, t, IMP, 1.15, tx, tz, pal, { radius: 1.35, height: 9.2, intensity: 4, color: pal.hot });
+            makePillar(out, t, IMP + .12, .85, tx, tz, pal, { radius: .72, height: 10.5, intensity: 3.8, color: pal.soft });
+            const fl = Math.exp(-(t - IMP) * 3.1);
             out.lights.push({ pos: [tx, 1.6, tz], color: colScale(pal.hot, 32 * fl) });
           }
           return out.env;
@@ -3388,58 +3478,119 @@ void main() {
     // ---- BISHOP · Seraph's Edict ----
     function finisherBishop(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 2.7, IMP = 1.6, kill = makeImpactKill(ctx), events = [];
+      const D = 7.8, IMP = 5.25, SW0 = 4.15, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
-      at(0, () => { Sound.riser(IMP, 1.45, .1); Sound.duck(.18, D - .5); Sound.choir([130.8, 196, 261.6, 329.6], 2.5, .032); });
-      at(.2, () => { showFinisherCard(ctx.kind, color); Sound.bell(1318.5, .04, 1.6); });
-      at(IMP - .2, () => hideFinisherCard(false));
-      at(.72, () => { Sound.bell(1046.5, .055, 1.4); Sound.bell(1318.5, .04, 1.4, .12); });
-      at(IMP - .18, () => Sound.riser(.34, 2.0, .1));
+      const back = V3.norm([tx - ctx.cam0.pos[0], 0, tz - ctx.cam0.pos[2]]);
+      const side = [back[2], 0, -back[0]];
+      const fairyBase = [tx + back[0] * 2.45 + side[0] * .85, 0, tz + back[2] * 2.45 + side[2] * .85];
+      const toTarget = V3.norm([tx - fairyBase[0], 0, tz - fairyBase[2]]);
+      const arrows = [[-.55, .28], [.58, .22], [-.38, -.45], [.42, -.38], [.1, .55], [0, 0]].map((d, i) => {
+        const start = [fairyBase[0] + toTarget[0] * .55, 3.55, fairyBase[2] + toTarget[2] * .55];
+        const end = [tx + d[0], i === 5 ? .82 : .55 + (i % 3) * .08, tz + d[1]];
+        const mid = V3.lerp(start, end, .5), bend = (i % 2 ? 1 : -1) * (.7 + i * .1);
+        return { rel: 2.1 + i * .4, dur: .58, start, ctrl: [mid[0] + side[0] * bend, mid[1] + 2.4, mid[2] + side[2] * bend], end };
+      });
+      const arrowAt = (a, u) => {
+        const v = 1 - u, vv = v * v, uu = u * u;
+        return [vv * a.start[0] + 2 * v * u * a.ctrl[0] + uu * a.end[0],
+          vv * a.start[1] + 2 * v * u * a.ctrl[1] + uu * a.end[1],
+          vv * a.start[2] + 2 * v * u * a.ctrl[2] + uu * a.end[2]];
+      };
+      at(0, () => { Sound.riser(IMP, 1.2, .1); Sound.duck(.14, D - .5); Sound.choir([130.8, 196, 261.6, 329.6], 3.4, .032); });
+      at(.25, () => { showFinisherCard(ctx.kind, color); Sound.bell(1318.5, .04, 1.8); });
+      at(IMP - .32, () => hideFinisherCard(false));
+      at(.68, () => { Sound.bell(1046.5, .055, 1.8); Sound.riser(1.5, 1.5, .06); });
+      arrows.forEach((a, i) => {
+        at(a.rel, () => { Sound.tone(988 + (i % 3) * 110, .14, 'triangle', .04, 620, 0, .01); Sound.bell(1568, .022, .7); });
+        at(a.rel + a.dur, () => {
+          sparkRing(a.end, pal, .22, 12, { speed: 2.6, life: [.25, .75] });
+          burst(a.end, { count: 8, colors: [pal.hot, pal.soft, pal.main], speed: [.8, 3], life: [.25, .7], size: [.03, .08], bright: 4, grav: -2, drag: 1.6, radius: .05 });
+          Sound.impact(.34, 1.7); screenKick({ shake: .16, flash: .06 });
+        });
+      });
+      at(SW0 - .35, () => Sound.riser(.55, 2.0, .12));
       at(IMP, () => {
         kill(true, 1.25);
         screenKick({ flash: .98, chroma: .55, zoomBlur: .05, shake: 1.0 });
-        Sound.impact(1.1, 1.0); Sound.bell(523.25, .09, 2.0); Sound.bell(784, .075, 2.0, .05); Sound.choir([130.8, 196, 261.6, 392, 523.25], 1.9, .06);
+        Sound.impact(1.1, 1.0); Sound.bell(523.25, .09, 2.4); Sound.bell(784, .075, 2.4, .05); Sound.choir([130.8, 196, 261.6, 392, 523.25], 2.4, .06);
+      });
+      at(IMP + .34, () => {
+        Sound.impact(.62, 1.2); screenKick({ flash: .22, chroma: .25, shake: .55 });
+        sparkRing([tx, .18, tz], pal, 1.2, 24, { speed: 4.2, life: [.4, 1.15] });
       });
       const keys = [
         cam0Key(ctx),
-        { t: .3, pos: [tx - 2.8, 1.3, tz + 5.2 * s], target: [tx, 2.3, tz], fov: .72 },
-        { t: .92, pos: [tx + 2.4, 1.15, tz + 4.7 * s], target: [tx, 3.35, tz], fov: .74 },
-        { t: IMP - .14, pos: [tx - 2.2, 1.9, tz + 5.4 * s], target: [tx, 2.55, tz], fov: .68 },
-        { t: IMP + .06, pos: [tx - 2.9, 1.95, tz + 5.8 * s], target: [tx, 1.5, tz], fov: .72 },
-        { t: 2.2, pos: [tx + 1.8, 2.5, tz + 5.5 * s], target: [tx, 1.15, tz], fov: .68 },
+        { t: .5, pos: [tx - 3.8, 4.8, tz + 7.6 * s], target: [tx, 1.8, tz], fov: .76 },
+        { t: 1.6, pos: [tx + 3.4, 4.8, tz + 7.2 * s], target: [tx * .65 + fairyBase[0] * .35, 2.4, tz * .65 + fairyBase[2] * .35], fov: .76 },
+        { t: 2.7, pos: [tx - 3.6, 4.6, tz + 7.0 * s], target: [tx, 2.0, tz], fov: .76 },
+        { t: 3.7, pos: [tx + 3.8, 5.0, tz + 8.0 * s], target: [tx, 2.4, tz], fov: .78 },
+        { t: SW0 + .55, pos: [tx - 3.2, 4.8, tz + 7.2 * s], target: [tx, 2.4, tz], fov: .78 },
+        { t: IMP - .15, pos: [tx - 2.4, 3.4, tz + 5.4 * s], target: [tx, 1.3, tz], fov: .68 },
+        { t: IMP + .2, pos: [tx - 4.2, 4.6, tz + 8.0 * s], target: [tx, 1.9, tz], fov: .8 },
+        { t: 6.7, pos: [tx + 3.4, 4.4, tz + 7.4 * s], target: [tx, 1.4, tz], fov: .74 },
         camEndKey(ctx, D),
       ];
-      let lastFeather = 0;
+      let lastFeatherT = 1.2;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          const amb = .5 + .5 * Math.sin(t * 16);
-          // Sky seal, ground seal and a vertical seal behind the target.
-          makeRune(out, t, .14, 1.95, tx, tz, pal, { r: 1.9, alpha: .95, intensity: 2.3, spin: 1.0, grow: .3 });
-          if (t > .18 && t < 1.9) {
-            out.runes.push({ x: tx, y: 6.5, z: tz, r: 2.7 * easeOutCubic(clamp01((t - .18) / .3)), mode: 0, color: pal.main, color2: pal.soft, alpha: Math.min(1, (t - .18) / .2) * (1 - smoothstep(clamp01((t - 1.65) / .25))) * .9, intensity: 2.4, spin: -t * .85 });
-            out.runes.push({ x: tx, y: 2.55, z: tz - .8 * s, r: 2.35 * easeOutCubic(clamp01((t - .3) / .35)), mode: 0, color: pal.main, color2: pal.soft, alpha: Math.min(1, (t - .3) / .25) * (1 - smoothstep(clamp01((t - 1.7) / .2))) * .62, intensity: 2.2, spin: t * .5, rx: Math.PI / 2 });
+          makeRune(out, t, .12, 5.8, tx, tz, pal, { r: 1.9, alpha: .95, intensity: 2.3, spin: 1.0, grow: .3 });
+          // Sky seal and vertical seal behind the target.
+          if (t > .3 && t < IMP + .8) {
+            const sealA = Math.min(1, (t - .3) / .4) * (1 - smoothstep(clamp01((t - IMP - .15) / .65)));
+            if (sealA > .005) {
+              out.runes.push({ x: tx, y: 7.0, z: tz, r: 2.8 * easeOutCubic(clamp01((t - .3) / .55)), mode: 0, color: pal.main, color2: pal.soft, alpha: sealA * .9, intensity: 2.4, spin: -t * .85 });
+              out.runes.push({ x: tx, y: 2.55, z: tz - .8 * s, r: 2.35 * easeOutCubic(clamp01((t - .45) / .55)), mode: 0, color: pal.main, color2: pal.soft, alpha: sealA * .62, intensity: 2.2, spin: t * .5, rx: Math.PI / 2 });
+            }
+          }
+          // Guardian fairy rises behind the victim, looses arrows, then ascends.
+          const rise = easeOutCubic(clamp01((t - .55) / 1.2)), leave = smoothstep(clamp01((t - 6.3) / 1.05));
+          const fScale = 1.35 * smoothstep(clamp01((t - .55) / 1.0)) * (1 - leave * .92);
+          if (fScale > .02) {
+            const fPos = [fairyBase[0], lerp(-.35, 1.15, rise) + .12 * Math.sin(t * 2.1) + leave * 2.3, fairyBase[2]];
+            const fM = M4.facing(fPos, toTarget, fScale), fset = FX.fairies[color];
+            const fade = 1 - leave;
+            out.litActors.push({ mesh: fset.body, model: fM, tint: [1, 1, 1], emisMul: 1.15 + .25 * Math.sin(t * 5) });
+            const flap = .16 * Math.sin(t * 3.1);
+            const wingA = smoothstep(clamp01((t - .9) / .8)) * fade;
+            if (wingA > .01) {
+              out.fxActors.push({ mesh: fset.wingR, model: M4.chain(fM, MT(.12, 2.02, .12), MRY(.18), MRZ(flap)), color: [1, 1, 1], intensity: 2.5, alpha: wingA * .9 });
+              out.fxActors.push({ mesh: fset.wingL, model: M4.chain(fM, MT(-.12, 2.02, .12), MRY(-.18), MRZ(-flap)), color: [1, 1, 1], intensity: 2.5, alpha: wingA * .9 });
+            }
+            if (t > .9 && leave < .96) out.lights.push({ pos: [fPos[0], fPos[1] + 2.2, fPos[2]], color: colScale(pal.main, (9 + 2 * Math.sin(t * 4)) * fade) });
+          }
+          // Arrow volley.
+          for (const a of arrows) {
+            if (t < a.rel || t > a.rel + a.dur) continue;
+            const u = clamp01((t - a.rel) / a.dur), p = arrowAt(a, u), p2 = arrowAt(a, Math.min(1, u + .02));
+            let dir = V3.sub(p2, p);
+            if (V3.len(dir) < 1e-5) dir = V3.norm(V3.sub(a.end, a.start)); else dir = V3.norm(dir);
+            const alpha = Math.min(1, u / .12) * (u > .86 ? (1 - u) / .14 : 1);
+            out.fxActors.push({ mesh: FX.m['arrow' + color], model: M4.mul(M4.orientY(p, dir), MS(.7)), color: [1, 1, 1], intensity: 3.8, alpha: Math.min(1, alpha * 1.2) });
+            if (Math.random() < .6) spawnParticle(p[0] + rnd(.12, -.12), p[1] + rnd(.12, -.12), p[2] + rnd(.12, -.12), rnd(.25, -.25), rnd(.25, -.1), rnd(.25, -.25), {
+              life: rnd(.4, .18), size: rnd(.07, .025), color: pick([pal.hot, pal.main, pal.soft]), bright: 4, drag: 1.2, grav: -.3,
+            });
           }
           // Great sword descent.
-          const u = clamp01((t - .16) / (IMP - .16));
-          const tipY = t < IMP ? lerp(11.8, .05, Math.pow(u, 1.62)) : .05;
-          const fade = (t < .16 ? 0 : Math.min(1, (t - .16) / .2)) * (t < IMP ? 1 : Math.max(0, 1 - (t - IMP) / .42));
+          const su = clamp01((t - SW0) / (IMP - SW0));
+          const tipY = t < SW0 ? 11.8 : t < IMP ? lerp(11.8, .05, Math.pow(su, 1.65)) : .05;
+          const fade = (t < SW0 ? 0 : Math.min(1, (t - SW0) / .28)) * (t < IMP ? 1 : Math.max(0, 1 - (t - IMP) / .65));
           if (fade > .01) {
-            const sway = Math.sin(t * 2.6) * .08 * (1 - u * .6);
+            const sway = Math.sin(t * 2.6) * .08 * (1 - su * .6);
             const M = M4.chain(MT(tx + sway, tipY, tz), MRY(.25 + t * .18), MS(1.3));
-            out.fxActors.push({ mesh: FX.m['sword' + color], model: M, color: [1, 1, 1], intensity: 2.35 + (1 - u) * .4, alpha: fade });
-            const wingA = smoothstep(clamp01((t - .48) / .3)) * fade;
+            out.fxActors.push({ mesh: FX.m['sword' + color], model: M, color: [1, 1, 1], intensity: 2.35 + (1 - su) * .4, alpha: fade });
+            const wingA = smoothstep(clamp01((t - (SW0 + .3)) / .35)) * fade;
             if (wingA > .01) {
               const spread = .78 + .1 * Math.sin(t * 4.0);
               out.fxActors.push({ mesh: FX.m['wingR' + color], model: M4.chain(M, MT(.2, 3.05, .42), MRX(-.26), MRZ(-spread)), color: [1, 1, 1], intensity: 1.9, alpha: wingA });
               out.fxActors.push({ mesh: FX.m['wingL' + color], model: M4.chain(M, MT(-.2, 3.05, .42), MRX(-.26), MRZ(spread)), color: [1, 1, 1], intensity: 1.9, alpha: wingA });
             }
-            if (t > .5 && t < IMP) out.lights.push({ pos: [tx, tipY + 2.2, tz], color: colScale(pal.main, 7.5 * fade) });
+            if (t > SW0 + .15 && t < IMP) out.lights.push({ pos: [tx, tipY + 2.2, tz], color: colScale(pal.main, 7.5 * fade) });
             out.lights.push({ pos: [tx, tipY + 5.0, tz], color: colScale(pal.hot, 6 * fade) });
           }
-          // Halo beams around the impact point.
-          if (t > .45 && t < IMP) {
+          // Halo beams around the sword's path.
+          if (t > SW0 + .15 && t < IMP) {
             for (let i = 0; i < 4; i++) {
               const a = i / 4 * TAU + t * .45, rr = 1.15 + .2 * Math.sin(t * 6 + i);
               const px = tx + Math.cos(a) * rr, pz = tz + Math.sin(a) * rr;
@@ -3447,20 +3598,23 @@ void main() {
             }
           }
           if (t >= IMP) {
-            makePillar(out, t, IMP, .76, tx, tz, pal, { radius: 1.5, height: 11.5, intensity: 4.4, color: pal.hot });
-            makePillar(out, t, IMP + .05, .62, tx, tz, pal, { radius: .7, height: 12.5, intensity: 4.5, color: pal.soft });
-            makeShock(out, t, IMP, tx, tz, 4.5, pal, { dur: .78 });
-            makeShock(out, t, IMP + .09, tx, tz, 5.6, pal, { dur: .86, alpha: .95 });
-            const fl = Math.exp(-(t - IMP) * 4.8);
+            makePillar(out, t, IMP, 1.35, tx, tz, pal, { radius: 1.5, height: 11.5, intensity: 4.4, color: pal.hot });
+            makePillar(out, t, IMP + .06, 1.15, tx, tz, pal, { radius: .7, height: 12.5, intensity: 4.5, color: pal.soft });
+            makeShock(out, t, IMP, tx, tz, 4.5, pal, { dur: 1.25 });
+            makeShock(out, t, IMP + .1, tx, tz, 5.6, pal, { dur: 1.35, alpha: .95 });
+            makeShock(out, t, IMP + .38, tx, tz, 6.8, pal, { dur: 1.55, alpha: .55 });
+            const fl = Math.exp(-(t - IMP) * 3.1);
             out.lights.push({ pos: [tx, 1.8, tz], color: colScale(pal.hot, 38 * fl) });
-            out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 24 * Math.exp(-(t - IMP) * 2.8)) });
+            out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 24 * Math.exp(-(t - IMP) * 2.2)) });
           }
           // Drifting feathers of light.
-          if (t > .45 && t < 2.35) {
-            lastFeather += 1.1;
-            if (lastFeather >= 1) {
-              lastFeather = 0;
-              spawnParticle(tx + rnd(2.4, -2.4), rnd(5.5, 1.6), tz + rnd(2.2, -2.2), rnd(.4, -.4), rnd(-.1, -.7), rnd(.4, -.4), { life: rnd(1.8, .8), size: rnd(.12, .045), color: pick([pal.soft, pal.main, pal.hot]), bright: 3.4, drag: .6, grav: -.18, grow: .4 });
+          if (t > 1.2 && t < 7.4) {
+            const steps = Math.min(4, Math.max(0, Math.floor((t - lastFeatherT) * 14)));
+            if (steps > 0) {
+              lastFeatherT = t;
+              for (let i = 0; i < steps; i++) spawnParticle(tx + rnd(2.8, -2.8), rnd(6.0, 1.4), tz + rnd(2.6, -2.6), rnd(.4, -.4), rnd(-.05, -.6), rnd(.4, -.4), {
+                life: rnd(2.0, .9), size: rnd(.12, .04), color: pick([pal.soft, pal.main, pal.hot]), bright: 3.4, drag: .5, grav: -.12, grow: .4,
+              });
             }
           }
           return out.env;
@@ -3472,54 +3626,61 @@ void main() {
     // ---- ROOK · Titan's Verdict ----
     function finisherRook(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 2.98, IMP = 1.78, kill = makeImpactKill(ctx), events = [];
+      const D = 8.8, IMP = 5.0, HAMMER0 = 1.85, WIND = 3.0, SLAM = 3.65, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const cam0 = ctx.cam0;
       const back = V3.norm([tx - cam0.pos[0], 0, tz - cam0.pos[2]]);
       const toward = [-back[0], 0, -back[2]];
       const Bx = tx + back[0] * 2.35, Bz = tz + back[2] * 2.35;
       const hammerBase = [tx + back[0] * 1.1, 0, tz + back[2] * 1.1];
-      at(0, () => { Sound.riser(IMP, .68, .12); Sound.noise(1.6, .22, 'lowpass', 180, 45, 0, .7, 1.1); Sound.duck(.16, D - .5); });
-      at(.22, () => { showFinisherCard(ctx.kind, color); });
-      at(IMP - .26, () => hideFinisherCard(false));
-      at(.72, () => { Sound.tone(88, .85, 'sawtooth', .11, 56, 0, .08); Sound.noise(.6, .14, 'lowpass', 500, 120, 0, 1.2); });
-      at(1.24, () => Sound.riser(.54, 1.05, .13));
+      at(0, () => { Sound.riser(IMP, .68, .12); Sound.noise(2.4, .22, 'lowpass', 180, 45, 0, .7, 1.1); Sound.duck(.14, D - .5); });
+      at(.35, () => { showFinisherCard(ctx.kind, color); });
+      at(IMP - .32, () => hideFinisherCard(false));
+      at(1.0, () => { Sound.tone(88, 1.5, 'sawtooth', .1, 52, 0, .1); Sound.noise(1.2, .13, 'lowpass', 420, 80, 0, 1.0, 1.0); });
+      at(2.15, () => { Sound.tone(110, .9, 'sawtooth', .07, 64, 0, .08); Sound.noise(.7, .1, 'lowpass', 620, 140, 0, 1.2); });
+      at(WIND, () => Sound.riser(IMP - WIND, 1.05, .13));
+      at(SLAM + .35, () => { Sound.noise(.6, .14, 'lowpass', 760, 130, 0, 1.0); Sound.tone(130, .8, 'sawtooth', .07, 48, 0, .1); });
       at(IMP, () => {
         kill(true, 1.55);
         screenKick({ flash: .9, chroma: .62, zoomBlur: .06, shake: 1.3 });
         Sound.impact(1.3, .88); Sound.thunder(.68);
-        sparkRing([tx, .16, tz], pal, 1.5, 34, { speed: 6.5, life: [.35, 1.0] });
-        sparkRing([tx, .2, tz], [1, 1, 1], 0, 22, { speed: 4.5, colors: [hexLin('#7b7590'), hexLin('#46415a'), pal.deep], life: [.5, 1.2], bright: 1.6 });
+        sparkRing([tx, .16, tz], pal, 1.5, 38, { speed: 6.5, life: [.35, 1.1] });
+        sparkRing([tx, .2, tz], [1, 1, 1], 0, 24, { speed: 4.5, colors: [hexLin('#7b7590'), hexLin('#46415a'), pal.deep], life: [.5, 1.35], bright: 1.6 });
+      });
+      at(IMP + .25, () => {
+        Sound.impact(.7, 1.2); screenKick({ flash: .2, chroma: .22, shake: .5 });
+        sparkRing([tx, .16, tz], pal, 2.2, 30, { speed: 5.2, life: [.45, 1.3], bright: 2.4 });
       });
       const keys = [
         cam0Key(ctx),
-        { t: .34, pos: [tx - 4.8, 2.0, tz + 9.8 * s], target: [tx, 3.25, tz], fov: .78 },
-        { t: .98, pos: [tx + 4.4, 2.4, tz + 9.6 * s], target: [tx, 3.5, tz], fov: .78 },
-        { t: 1.34, pos: [tx - 4.3, 2.4, tz + 9.6 * s], target: [tx, 3.95, tz], fov: .76 },
-        { t: IMP - .06, pos: [tx - 3.4, 1.7, tz + 7.6 * s], target: [tx, 2.05, tz], fov: .72 },
-        { t: IMP + .12, pos: [tx + 4.0, 2.1, tz + 9.8 * s], target: [tx, 2.35, tz], fov: .78 },
-        { t: 2.45, pos: [tx - 3.0, 3.0, tz + 9.8 * s], target: [tx, 2.65, tz], fov: .76 },
+        { t: .35, pos: [tx - 5.4, 5.4, tz + 10.6 * s], target: [tx, 2.4, tz], fov: .8 },
+        { t: 1.3, pos: [tx + 5.0, 5.2, tz + 10.2 * s], target: [tx, 2.5, tz], fov: .8 },
+        { t: 2.4, pos: [tx - 4.8, 5.2, tz + 10.0 * s], target: [tx, 2.6, tz], fov: .8 },
+        { t: 3.4, pos: [tx + 4.6, 5.4, tz + 10.0 * s], target: [tx, 2.8, tz], fov: .8 },
+        { t: IMP - .12, pos: [tx - 3.6, 3.6, tz + 7.6 * s], target: [tx, 1.5, tz], fov: .72 },
+        { t: IMP + .18, pos: [tx + 4.4, 4.8, tz + 10.2 * s], target: [tx, 1.9, tz], fov: .8 },
+        { t: 6.4, pos: [tx - 3.8, 4.8, tz + 10.0 * s], target: [tx, 1.8, tz], fov: .78 },
         camEndKey(ctx, D),
       ];
-      let lastDust = 0;
+      let lastDust = 0, lastAsh = 0;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          makeRune(out, t, .1, 2.35, tx, tz, pal, { r: 2.5, alpha: 1, intensity: 2.5, spin: .85, grow: .25 });
-          makeRune(out, t, .08, 2.1, tx + back[0] * 1.4, tz + back[2] * 1.4, pal, { r: 1.6, mode: 3, alpha: .5, intensity: 1.7, spin: -1.2 });
+          makeRune(out, t, .18, 6.1, tx, tz, pal, { r: 2.5, alpha: 1, intensity: 2.5, spin: .85, grow: .25 });
+          makeRune(out, t, .12, 5.6, tx + back[0] * 1.4, tz + back[2] * 1.4, pal, { r: 1.6, mode: 3, alpha: .5, intensity: 1.7, spin: -1.2 });
           // Colossus rises behind the victim.
-          const rise = easeOutCubic(clamp01((t - .12) / .62));
-          const sink = easeInCubic(clamp01((t - 2.18) / .5));
+          const rise = easeOutCubic(clamp01((t - .5) / 1.6));
+          const sink = easeInCubic(clamp01((t - 6.0) / 1.4));
           const by = lerp(-8.6, -1.7, rise) - sink * 6.2;
-          if (by > -8.3) {
-            const quake = t > IMP ? Math.exp(-(t - IMP) * 6) * Math.sin(t * 56) * .09 : 0;
+          if (rise > .001 && t < 7.45 && by > -8.3) {
+            const quake = t > IMP ? Math.exp(-(t - IMP) * 4.5) * Math.sin(t * 56) * .09 : 0;
             const M = M4.facing([Bx + quake, by, Bz], toward, 1.14);
-            out.litActors.push({ mesh: FX.titans[color], model: M, tint: [1, 1, 1], emisMul: 1.5 });
+            out.litActors.push({ mesh: FX.titans[color], model: M, tint: [1, 1, 1], emisMul: 1.5 + .12 * Math.sin(t * 3.2) });
             out.lights.push({ pos: [tx + back[0] * 1.15, 2.9, tz + back[2] * 1.15], color: colScale(pal.main, 19 * rise * (1 - sink * .7)) });
-            out.lights.push({ pos: [Bx - back[0] * 1.6, 4.0, Bz - back[2] * 1.6], color: colScale(pal.hot, 7 * rise) });
+            out.lights.push({ pos: [Bx - back[0] * 1.6, 4.0, Bz - back[2] * 1.6], color: colScale(pal.hot, 7 * rise * (1 - sink * .5)) });
           }
-          if (t > .14 && t < .9) {
+          if (t > .55 && t < 2.4) {
             lastDust += 2.2;
             while (lastDust >= 1) {
               lastDust -= 1;
@@ -3528,17 +3689,26 @@ void main() {
               });
             }
           }
+          if (t > 5.9 && t < 7.5) {
+            lastAsh += 1.4;
+            while (lastAsh >= 1) {
+              lastAsh -= 1;
+              spawnParticle(tx + rnd(2.2, -2.2), rnd(.25, .05), tz + rnd(2.2, -2.2), rnd(.3, -.3), rnd(1.7, .5), rnd(.3, -.3), {
+                life: rnd(1.3, .5), size: rnd(.14, .04), color: pick([hexLin('#6e6985'), pal.main, pal.hot]), bright: 1.7, drag: .9, grav: .3,
+              });
+            }
+          }
           // Warhammer: materialises above, winds back, slams down.
-          if (t > .55 && t < IMP + .14) {
+          if (t > HAMMER0 && t < IMP + .26) {
             let hp, tilt;
-            if (t < .95) {
-              const u = smoothstep((t - .55) / .4);
+            if (t < WIND) {
+              const u = smoothstep((t - HAMMER0) / (WIND - HAMMER0));
               hp = [hammerBase[0], lerp(11.5, 6.5, u), hammerBase[2]]; tilt = lerp(-.25, .08, u);
-            } else if (t < 1.26) {
-              const u = smoothstep((t - .95) / .31);
+            } else if (t < SLAM) {
+              const u = smoothstep((t - WIND) / (SLAM - WIND));
               hp = [hammerBase[0] + back[0] * .25 * u, 6.5 + .85 * u, hammerBase[2] + back[2] * .25 * u]; tilt = lerp(.08, -.2, u);
             } else if (t < IMP) {
-              const u = (t - 1.26) / (IMP - 1.26), e = Math.pow(u, 2.35);
+              const u = (t - SLAM) / (IMP - SLAM), e = Math.pow(u, 2.35);
               const sx = hammerBase[0] + back[0] * .25, sz = hammerBase[2] + back[2] * .25;
               hp = [lerp(sx, tx, e), lerp(7.35, .74, e), lerp(sz, tz, e)]; tilt = lerp(-.2, .5, e);
             } else {
@@ -3546,23 +3716,24 @@ void main() {
             }
             const hd = V3.norm([back[0] * Math.sin(tilt), Math.cos(tilt), back[2] * Math.sin(tilt)]);
             const hm = M4.mul(M4.orientY(hp, hd), MS(1.12));
-            const hfade = t > IMP + .03 ? Math.max(0, 1 - (t - IMP - .03) / .12) : Math.min(1, (t - .55) / .22);
+            const hfade = t > IMP + .06 ? Math.max(0, 1 - (t - IMP - .06) / .2) : Math.min(1, (t - HAMMER0) / .35);
             out.litActors.push({ mesh: FX.hammers[color], model: hm, tint: [1, 1, 1], emisMul: 1.6 + .5 * Math.sin(t * 18) });
             out.lights.push({ pos: [hp[0], hp[1] + .2, hp[2]], color: colScale(pal.hot, 10 * hfade) });
-            if (t < IMP && t > 1.26) {
-              const u = (t - 1.26) / (IMP - 1.26);
-              // Motion streaks falling with the hammer.
+            if (t < IMP && t > SLAM) {
+              const u = (t - SLAM) / (IMP - SLAM);
               for (let i = 0; i < 2; i++) spawnParticle(hp[0] + rnd(.75, -.75), hp[1] + rnd(1.8, .3), hp[2] + rnd(.75, -.75), rnd(.4, -.4), rnd(2.5, .8), rnd(.4, -.4), {
                 life: rnd(.45, .22), size: rnd(.2, .08), color: pick([pal.hot, pal.main, pal.soft]), bright: 4.2, drag: .9, grav: 1.5,
               });
             }
           }
           if (t >= IMP) {
-            makeShock(out, t, IMP, tx, tz, 5.4, pal, { dur: .82 });
-            makeShock(out, t, IMP + .08, tx, tz, 4.2, pal, { dur: .76, color: pal.hot, alpha: 1 });
-            makeShock(out, t, IMP + .16, tx, tz, 6.3, pal, { dur: .9, alpha: .85 });
-            makePillar(out, t, IMP, .7, tx, tz, pal, { radius: 2.1, height: 10.5, intensity: 4.1, color: pal.hot });
-            const fl = Math.exp(-(t - IMP) * 4.5);
+            makeShock(out, t, IMP, tx, tz, 5.4, pal, { dur: 1.25 });
+            makeShock(out, t, IMP + .1, tx, tz, 4.4, pal, { dur: 1.15, color: pal.hot, alpha: 1 });
+            makeShock(out, t, IMP + .2, tx, tz, 6.4, pal, { dur: 1.5, alpha: .85 });
+            makeShock(out, t, IMP + .5, tx, tz, 7.4, pal, { dur: 1.65, alpha: .45 });
+            makePillar(out, t, IMP, 1.25, tx, tz, pal, { radius: 2.1, height: 10.5, intensity: 4.1, color: pal.hot });
+            makePillar(out, t, IMP + .12, 1.0, tx, tz, pal, { radius: 1.0, height: 11.8, intensity: 4.0, color: pal.soft });
+            const fl = Math.exp(-(t - IMP) * 3.1);
             out.lights.push({ pos: [tx, 1.7, tz], color: colScale(pal.hot, 40 * fl) });
           }
           return out.env;
@@ -3574,19 +3745,23 @@ void main() {
     // ---- QUEEN · Eclipse Requiem ----
     function finisherQueen(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 3.05, IMP = 1.62, COLLAPSE = 1.36, kill = makeImpactKill(ctx), events = [];
+      const D = 9.8, IMP = 5.2, COLLAPSE = 4.25, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const O = [tx + .1, 4.25, tz - .25 * s];
-      at(0, () => { Sound.riser(IMP, .52, .13); Sound.tone(48, 1.7, 'sawtooth', .09, 34, 0, .3); Sound.duck(.16, D - .5); });
-      at(.22, () => { showFinisherCard(ctx.kind, color); Sound.bell(392, .045, 2.0, 0, 'triangle'); });
-      at(IMP - .22, () => hideFinisherCard(false));
-      at(COLLAPSE, () => { Sound.tone(160, .26, 'sine', .09, 880, 0, .05); Sound.riser(.28, .8, .08); });
+      at(0, () => { Sound.riser(IMP, .52, .13); Sound.tone(48, 2.6, 'sawtooth', .08, 34, 0, .3); Sound.duck(.14, D - .5); });
+      at(.3, () => { showFinisherCard(ctx.kind, color); Sound.bell(392, .045, 2.2, 0, 'triangle'); });
+      at(COLLAPSE, () => { Sound.tone(160, .5, 'sine', .09, 880, 0, .05); Sound.riser(.9, .8, .1); });
+      at(IMP - .32, () => hideFinisherCard(false));
       at(IMP, () => {
         kill(true, 1.65);
         screenKick({ flash: 1.0, chroma: 1.0, zoomBlur: .078, shake: 1.36 });
-        Sound.impact(1.55, .8); Sound.thunder(.95); Sound.choir([98, 146.8, 196, 293.7], 1.8, .06);
-        sparkRing([O[0], .18, O[2]], pal, 2.2, 48, { speed: 9, life: [.4, 1.2] });
-        sparkRing([O[0], .2, O[2]], [1, 1, 1], .5, 30, { speed: 6, colors: [pal.soft, pal.hot], life: [.3, .9], bright: 5.2 });
+        Sound.impact(1.55, .8); Sound.thunder(.95); Sound.choir([98, 146.8, 196, 293.7], 2.2, .06);
+        sparkRing([O[0], .18, O[2]], pal, 2.2, 52, { speed: 9, life: [.4, 1.35] });
+        sparkRing([O[0], .2, O[2]], [1, 1, 1], .5, 32, { speed: 6, colors: [pal.soft, pal.hot], life: [.3, 1.05], bright: 5.2 });
+      });
+      at(IMP + .38, () => {
+        Sound.impact(.68, 1.15); screenKick({ flash: .18, chroma: .26, shake: .55 });
+        sparkRing([tx, .18, tz], pal, 2.6, 28, { speed: 4.8, life: [.5, 1.4], bright: 2.6 });
       });
       const rays = [];
       for (let i = 0; i < 12; i++) {
@@ -3595,30 +3770,32 @@ void main() {
       }
       const keys = [
         cam0Key(ctx),
-        { t: .36, pos: [tx - 3.9, 1.75, tz + 7.4 * s], target: [tx, 2.9, tz], fov: .75 },
-        { t: 1.02, pos: [tx + 3.8, 2.65, tz + 6.4 * s], target: [O[0], 3.55, O[2]], fov: .72 },
-        { t: IMP - .12, pos: [tx - 2.9, 2.45, tz + 6.1 * s], target: [O[0], 3.7, O[2]], fov: .7 },
-        { t: IMP + .06, pos: [tx - 3.6, 2.0, tz + 8.2 * s], target: [tx, 2.2, tz], fov: .8 },
-        { t: 2.28, pos: [tx + 3.2, 2.9, tz + 7.8 * s], target: [tx, 1.6, tz], fov: .76 },
+        { t: .45, pos: [tx - 4.4, 4.8, tz + 8.6 * s], target: [tx, 2.0, tz], fov: .78 },
+        { t: 1.7, pos: [tx + 4.2, 4.6, tz + 8.0 * s], target: [tx, 2.4, tz], fov: .76 },
+        { t: 3.0, pos: [tx - 4.2, 5.2, tz + 8.4 * s], target: [O[0], 3.3, O[2]], fov: .76 },
+        { t: 4.45, pos: [tx + 3.8, 5.2, tz + 7.8 * s], target: [O[0], 3.3, O[2]], fov: .74 },
+        { t: IMP - .15, pos: [tx - 3.2, 3.6, tz + 7.4 * s], target: [tx, 2.0, tz], fov: .76 },
+        { t: IMP + .25, pos: [tx - 4.4, 4.8, tz + 9.4 * s], target: [tx, 2.2, tz], fov: .84 },
+        { t: 6.8, pos: [tx + 4.0, 4.6, tz + 8.8 * s], target: [tx, 1.6, tz], fov: .78 },
         camEndKey(ctx, D),
       ];
       let lastSwirl = 0;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
-          const dimT = smoothstep(clamp01((t - .12) / .55)) * (1 - smoothstep(clamp01((t - IMP) / .5)));
+          const dimT = smoothstep(clamp01((t - .2) / .8)) * (1 - smoothstep(clamp01((t - IMP) / 1.2)));
           out.env = baseEnv();
           out.env.dim = lerp(1, .56, dimT); out.env.skyDim = lerp(1, .24, dimT); out.env.lightMul = lerp(1, .58, dimT);
           out.env.vignette = lerp(.62, .95, dimT); out.env.bloom = lerp(.5, .6, dimT);
-          makeRune(out, t, .1, 2.2, tx, tz, pal, { r: 2.45, alpha: .95, intensity: 2.3, spin: -.9, grow: .25 });
+          makeRune(out, t, .12, 7.4, tx, tz, pal, { r: 2.45, alpha: .95, intensity: 2.3, spin: -.9, grow: .25 });
           // Vertical eclipse seal behind the orb.
-          if (t > .2 && t < IMP + .25) {
-            const a = Math.min(1, (t - .2) / .3) * (1 - smoothstep(clamp01((t - IMP) / .25))) * .78;
+          if (t > .4 && t < IMP + .45) {
+            const a = Math.min(1, (t - .4) / .5) * (1 - smoothstep(clamp01((t - IMP - .05) / .5))) * .78;
             out.runes.push({ x: O[0], y: O[1] - .1, z: O[2] - 1.05 * s, r: 2.55, mode: 0, color: pal.main, color2: pal.deep, alpha: a, intensity: 2.5, spin: t * 1.1, rx: Math.PI / 2 });
           }
-          if (t > .22 && t < IMP) {
+          if (t > .55 && t < IMP) {
             let rad;
-            if (t < COLLAPSE) rad = lerp(.26, .88, easeOutCubic(clamp01((t - .22) / .78))) + .045 * Math.sin(t * 11);
+            if (t < COLLAPSE) rad = lerp(.26, .88, easeOutCubic(clamp01((t - .55) / (COLLAPSE - .55)))) + .045 * Math.sin(t * 11);
             else rad = lerp(.88, .07, easeInCubic(clamp01((t - COLLAPSE) / (IMP - COLLAPSE))));
             const pulse = 1 + .04 * Math.sin(t * 14);
             // Opaque event horizon + glowing photon shells.
@@ -3632,8 +3809,8 @@ void main() {
               out.fxActors.push({ mesh: i === 0 ? R.meshes.thickTorus : R.meshes.unitTorus, model: M, color: i === 1 ? pal.deep : pal.main, intensity: 2.7, alpha: .88 - .15 * i });
             });
             // Accretion sparkles spiralling inward.
-            if (t > .3) {
-              lastSwirl += 3.2;
+            if (t > .9) {
+              lastSwirl += 2.2;
               while (lastSwirl >= 1) {
                 lastSwirl -= 1;
                 const a = rnd(TAU), rr = rnd(4.8, 2.0), px = O[0] + Math.cos(a) * rr, pz = O[2] + Math.sin(a) * rr, py = O[1] + rnd(1.6, -1.4);
@@ -3644,38 +3821,38 @@ void main() {
                 });
               }
             }
-            const near = 1 - clamp01(Math.hypot(t - COLLAPSE, 0) * 3.2);
-            out.lights.push({ pos: O, color: colScale(pal.main, 14 + (t > COLLAPSE ? 22 * clamp01((t - COLLAPSE) / .2) : 0) + near * 8) });
-            if (t > COLLAPSE) screenKick({ shake: .07 + .1 * clamp01((t - COLLAPSE) / .25) });
+            const near = 1 - clamp01(Math.abs(t - COLLAPSE) / (t < COLLAPSE ? 1.1 : (IMP - COLLAPSE)));
+            out.lights.push({ pos: O, color: colScale(pal.main, 14 + 8 * clamp01((t - .55) / (COLLAPSE - .55)) + (t > COLLAPSE ? 22 * clamp01((t - COLLAPSE) / (IMP - COLLAPSE)) : 0) + near * 8) });
+            if (t > COLLAPSE) screenKick({ shake: .04 + .12 * clamp01((t - COLLAPSE) / (IMP - COLLAPSE)) });
           }
           if (t >= IMP) {
             const dt = t - IMP;
             // Supernova shells.
-            const su = clamp01(dt / .78);
+            const su = clamp01(dt / 1.55);
             if (su < 1) {
-              const rr = .35 + easeOutCubic(su) * 4.4, al = Math.pow(1 - su, 2.3);
+              const rr = .35 + easeOutCubic(su) * 5.0, al = Math.pow(1 - su, 2.0);
               rimActor(out, O[0], O[1], O[2], rr, { color: pal.main, core: [0, 0, 0], intensity: 2.8, power: 2.2, alpha: al * .75 });
               rimActor(out, O[0], O[1], O[2], rr * .76, { color: pal.hot, intensity: 2.2, power: 2.6, alpha: al * .5 });
               rimActor(out, tx, .7, tz, rr * .62, { color: pal.deep, intensity: 2.0, power: 2.4, alpha: al * .5 });
             }
             // Expanding rays.
-            const ru = clamp01(dt / .46);
+            const ru = clamp01(dt / .95);
             if (ru < 1) {
-              for (let i = 0; i < 8; i++) {
+              for (let i = 0; i < 10; i++) {
                 const ry = rays[i];
-                const r0 = .35 + easeOutCubic(ru) * 2.0, r1 = Math.min(7.5, r0 + 2.6 * (1 - ru * .45));
-                beamActor(out, V3.add(O, V3.scale(ry.dir, r0)), V3.add(O, V3.scale(ry.dir, Math.min(ry.len, r1))), .085 * (1 - ru * .55), ru < .4 ? pal.hot : pal.main, 2.2 * (1 - ru * .6), (1 - ru) * .85, 1.3);
+                const r0 = .35 + easeOutCubic(ru) * 2.4, r1 = Math.min(8.4, r0 + 3.2 * (1 - ru * .35));
+                beamActor(out, V3.add(O, V3.scale(ry.dir, r0)), V3.add(O, V3.scale(ry.dir, Math.min(ry.len + .8, r1))), .085 * (1 - ru * .55), ru < .4 ? pal.hot : pal.main, 2.2 * (1 - ru * .6), (1 - ru) * .85, 1.3);
               }
             }
-            makeShock(out, t, IMP, tx, tz, 6.0, pal, { dur: .86 });
-            makeShock(out, t, IMP + .07, tx, tz, 4.4, pal, { dur: .78, color: pal.hot, alpha: 1 });
-            makeShock(out, t, IMP + .17, tx, tz, 6.8, pal, { dur: .95, alpha: .8 });
-            makePillar(out, t, IMP, .52, tx, tz, pal, { radius: .82, height: 6.4, intensity: 2.1, color: pal.main });
-            makePillar(out, t, IMP + .04, .38, tx, tz, pal, { radius: .34, height: 7.0, intensity: 2.0, color: pal.soft });
-            const fl = Math.exp(-dt * 3.8);
+            makeShock(out, t, IMP, tx, tz, 6.0, pal, { dur: 1.25 });
+            makeShock(out, t, IMP + .12, tx, tz, 4.6, pal, { dur: 1.3, color: pal.hot, alpha: 1 });
+            makeShock(out, t, IMP + .3, tx, tz, 7.4, pal, { dur: 1.7, alpha: .8 });
+            makePillar(out, t, IMP, 1.2, tx, tz, pal, { radius: .82, height: 6.4, intensity: 2.1, color: pal.main });
+            makePillar(out, t, IMP + .05, .95, tx, tz, pal, { radius: .34, height: 7.0, intensity: 2.0, color: pal.soft });
+            const fl = Math.exp(-dt * 2.8);
             out.lights.push({ pos: [tx, 2.0, tz], color: colScale(pal.hot, 26 * fl) });
             out.lights.push({ pos: [O[0], O[1], O[2]], color: colScale(pal.main, 20 * fl) });
-            if (dt < .35) screenKick({ chroma: .22 * (1 - dt / .35) });
+            if (dt < .65) screenKick({ chroma: .22 * (1 - dt / .65) });
           }
           return out.env;
         },
@@ -3686,35 +3863,40 @@ void main() {
     // ---- KING · Solar Catastrophe ----
     function finisherKing(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 3.25, IMP = 1.72, kill = makeImpactKill(ctx), events = [];
+      const D = 10.0, IMP = 5.4, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
-      const pillars = [
-        { a: .78, t0: .86, dur: .95, r: 1.55 }, { a: 2.34, t0: 1.0, dur: .95, r: 1.55 },
-        { a: 3.92, t0: 1.14, dur: .95, r: 1.55 }, { a: 5.5, t0: 1.28, dur: .95, r: 1.55 },
-      ];
-      at(0, () => { Sound.choir([130.8, 196, 261.6, 329.6, 392], 3.1, .062); Sound.riser(IMP, 1.25, .12); Sound.duck(.14, D - .45); });
-      at(.2, () => { showFinisherCard(ctx.kind, color); Sound.bell(523.25, .065, 2.0); });
-      at(IMP - .26, () => hideFinisherCard(false));
-      at(.55, () => { Sound.bell(1046.5, .05, 1.6); });
-      at(.92, () => { Sound.bell(1318.5, .045, 1.6); Sound.choir([261.6, 329.6, 392, 523.25], 1.3, .045); });
-      pillars.forEach((p, i) => at(p.t0, () => { Sound.noise(.55, .16, 'bandpass', 250, 1400, 0, .8, .12); Sound.bell(784 * (1 + i * .08), .035, .8); }));
-      at(1.34, () => Sound.riser(.38, 1.8, .14));
+      const pillars = Array.from({ length: 6 }, (_, i) => ({ a: i / 6 * TAU + .4, t0: 2.0 + i * .18, dur: 2.4, r: 1.65 }));
+      at(0, () => { Sound.choir([130.8, 196, 261.6, 329.6, 392], 4.6, .055); Sound.riser(IMP, 1.25, .12); Sound.duck(.12, D - .45); });
+      at(.3, () => { showFinisherCard(ctx.kind, color); Sound.bell(523.25, .065, 2.4); });
+      at(IMP - .32, () => hideFinisherCard(false));
+      at(1.0, () => { Sound.bell(1046.5, .05, 1.9); });
+      at(1.75, () => { Sound.bell(1318.5, .045, 1.9); Sound.choir([261.6, 329.6, 392, 523.25], 2.1, .045); });
+      pillars.forEach((p, i) => at(p.t0, () => { Sound.noise(.7, .15, 'bandpass', 250, 1400, 0, .8, .14); Sound.bell(784 * (1 + i * .07), .03, 1.0); }));
+      at(IMP - .95, () => Sound.riser(.95, 1.8, .14));
       at(IMP, () => {
         kill(true, 1.9);
         screenKick({ flash: 1.0, chroma: .86, zoomBlur: .08, shake: 1.52 });
-        Sound.impact(1.6, .82); Sound.thunder(1.05); Sound.choir([130.8, 196, 261.6, 329.6, 392, 523.25, 659.25], 2.2, .075);
-        sparkRing([tx, .18, tz], pal, 2.8, 56, { speed: 10, life: [.45, 1.3] });
-        sparkRing([tx, .2, tz], [1, 1, 1], 1.0, 34, { speed: 7, colors: [pal.soft, pal.hot], life: [.35, 1.0], bright: 5.4 });
+        Sound.impact(1.6, .82); Sound.thunder(1.05); Sound.choir([130.8, 196, 261.6, 329.6, 392, 523.25, 659.25], 2.8, .075);
+        sparkRing([tx, .18, tz], pal, 2.8, 56, { speed: 10, life: [.45, 1.5] });
+        sparkRing([tx, .2, tz], [1, 1, 1], 1.0, 34, { speed: 7, colors: [pal.soft, pal.hot], life: [.35, 1.15], bright: 5.4 });
       });
-      at(IMP + .22, () => { Sound.impact(.7, 1.2); screenKick({ flash: .3, chroma: .35, shake: .7 }); });
+      at(IMP + .45, () => {
+        Sound.impact(.78, 1.15); screenKick({ flash: .28, chroma: .4, shake: .8 });
+        sparkRing([tx, .18, tz], pal, 1.6, 32, { speed: 6.2, life: [.5, 1.5] });
+      });
+      at(IMP + .9, () => {
+        Sound.impact(.4, 1.4); screenKick({ shake: .3 });
+        sparkRing([tx, .18, tz], pal, 2.8, 22, { speed: 3.8, life: [.6, 1.6], bright: 2.2 });
+      });
       const keys = [
         cam0Key(ctx),
-        { t: .34, pos: [tx + 4.9, 2.25, tz + 10.4 * s], target: [tx, 3.55, tz], fov: .82 },
-        { t: .96, pos: [tx - 5.3, 2.4, tz + 10.4 * s], target: [tx, 3.95, tz], fov: .8 },
-        { t: 1.36, pos: [tx + 4.2, 2.6, tz + 9.0 * s], target: [tx, 3.8, tz], fov: .78 },
-        { t: IMP - .06, pos: [tx - 3.5, 1.7, tz + 7.6 * s], target: [tx, 1.75, tz], fov: .72 },
-        { t: IMP + .12, pos: [tx - 5.3, 2.5, tz + 10.8 * s], target: [tx, 2.65, tz], fov: .82 },
-        { t: 2.4, pos: [tx + 4.6, 3.2, tz + 10.4 * s], target: [tx, 2.25, tz], fov: .8 },
+        { t: .4, pos: [tx + 5.8, 6.8, tz + 12.4 * s], target: [tx, 2.8, tz], fov: .84 },
+        { t: 1.5, pos: [tx - 6.0, 6.6, tz + 12.0 * s], target: [tx, 3.0, tz], fov: .82 },
+        { t: 2.7, pos: [tx + 5.2, 6.4, tz + 11.4 * s], target: [tx, 3.1, tz], fov: .82 },
+        { t: 3.9, pos: [tx - 5.2, 6.6, tz + 11.2 * s], target: [tx, 3.2, tz], fov: .82 },
+        { t: IMP - .15, pos: [tx - 3.8, 3.8, tz + 8.0 * s], target: [tx, 1.7, tz], fov: .72 },
+        { t: IMP + .2, pos: [tx - 5.6, 5.8, tz + 11.4 * s], target: [tx, 2.3, tz], fov: .86 },
+        { t: 7.2, pos: [tx + 5.2, 5.8, tz + 11.4 * s], target: [tx, 1.9, tz], fov: .82 },
         camEndKey(ctx, D),
       ];
       let lastEmber = 0;
@@ -3722,38 +3904,42 @@ void main() {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          const charged = smoothstep(clamp01((t - .3) / 1.1)) * (1 - smoothstep(clamp01((t - IMP - .35) / .5)));
-          out.env.skyDim = 1 + .2 * charged * (t < IMP ? 1 : 0);
+          const charged = smoothstep(clamp01((t - .4) / 1.6)) * (1 - smoothstep(clamp01((t - IMP - .5) / 1.4)));
+          out.env.skyDim = 1 + .2 * charged * (t < IMP ? 1 : .5);
           out.env.lightMul = 1 + .1 * charged;
           out.env.bloom = .55 + .12 * charged;
-          makeRune(out, t, .08, 2.6, tx, tz, pal, { r: 2.75, alpha: 1, intensity: 2.7, spin: 1.05, grow: .2 });
-          if (t > .18 && t < 2.5) {
-            const a = Math.min(1, (t - .18) / .35) * (1 - smoothstep(clamp01((t - 2.0) / .5))) * .8;
-            const rr = (1.75 + .45 * charged) * smoothstep(clamp01((t - .18) / .6));
-            out.runes.push({ x: tx, y: 7.2, z: tz, r: rr * 1.02, mode: 0, color: pal.main, color2: pal.soft, alpha: a * .55, intensity: 2.0, spin: -t * .8 });
-            out.runes.push({ x: tx, y: 2.9, z: tz - 1.0 * s, r: rr * 1.18, mode: 0, color: pal.main, color2: pal.hot, alpha: a * .42, intensity: 1.9, spin: t * .65, rx: Math.PI / 2 });
+          makeRune(out, t, .1, 7.2, tx, tz, pal, { r: 2.75, alpha: 1, intensity: 2.7, spin: 1.05, grow: .2 });
+          if (t > .35 && t < IMP + 1.2) {
+            const a = Math.min(1, (t - .35) / .5) * (1 - smoothstep(clamp01((t - IMP - .15) / .95))) * .8;
+            if (a > .005) {
+              const rr = (1.75 + .45 * charged) * smoothstep(clamp01((t - .35) / 1.1));
+              out.runes.push({ x: tx, y: 7.2, z: tz, r: rr * 1.02, mode: 0, color: pal.main, color2: pal.soft, alpha: a * .55, intensity: 2.0, spin: -t * .8 });
+              out.runes.push({ x: tx, y: 2.9, z: tz - 1.0 * s, r: rr * 1.18, mode: 0, color: pal.main, color2: pal.hot, alpha: a * .42, intensity: 1.9, spin: t * .65, rx: Math.PI / 2 });
+            }
           }
           // Crown halo descending overhead.
-          if (t > .24 && t < 2.6) {
-            const cy = t < 1.1 ? lerp(11.8, 5.65, easeOutCubic(clamp01((t - .24) / .86))) : (t < IMP ? 5.65 + .16 * Math.sin(t * 4.2) : 5.65 + easeOutCubic(clamp01((t - IMP) / .55)) * 3.0);
+          if (t > .45 && t < IMP + 1.5) {
+            const cy = t < 2.6 ? lerp(11.8, 5.65, easeOutCubic(clamp01((t - .45) / 2.15))) : t < IMP ? 5.65 + .16 * Math.sin(t * 4.2) : 5.65 + easeOutCubic(clamp01((t - IMP) / .95)) * 4.0;
             const cs = 1.52 * (1 + .07 * Math.sin(t * 5.2));
-            const ca = Math.min(1, (t - .24) / .35) * (1 - smoothstep(clamp01((t - IMP - .35) / .5)));
-            const crM = M4.chain(MT(tx, cy, tz), MRY(t * .9), MS(cs));
-            out.fxActors.push({ mesh: FX.m['crown' + color], model: crM, color: [1, 1, 1], intensity: 3.1 + (t < IMP ? .35 * Math.sin(t * 6) : .8), alpha: ca });
-            out.lights.push({ pos: [tx, cy, tz], color: colScale(pal.main, 10 * ca) });
+            const ca = Math.min(1, (t - .45) / .45) * (1 - smoothstep(clamp01((t - IMP - .55) / .85)));
+            if (ca > .005) {
+              const crM = M4.chain(MT(tx, cy, tz), MRY(t * .9), MS(cs));
+              out.fxActors.push({ mesh: FX.m['crown' + color], model: crM, color: [1, 1, 1], intensity: 3.1 + (t < IMP ? .35 * Math.sin(t * 6) : .8), alpha: ca });
+              out.lights.push({ pos: [tx, cy, tz], color: colScale(pal.main, 10 * ca) });
+            }
           }
           // Divine greatsword: descends, hovers, plunges.
-          const swordFade = (t < .12 ? 0 : Math.min(1, (t - .12) / .25)) * (t < IMP ? 1 : Math.max(0, 1 - (t - IMP) / .52));
+          const swordFade = (t < .8 ? 0 : Math.min(1, (t - .8) / .5)) * (t < IMP ? 1 : Math.max(0, 1 - (t - IMP) / .9));
           if (swordFade > .01) {
             let tipY;
-            if (t < 1.06) tipY = lerp(15.5, 3.15, easeOutCubic(clamp01((t - .12) / .94)));
-            else if (t < 1.56) tipY = 3.15 + .13 * Math.sin(t * 5.2) + (t - 1.06) * .15;
-            else if (t < IMP) { const u = (t - 1.56) / (IMP - 1.56); tipY = lerp(3.3, .05, easeInCubic(u)); }
+            if (t < 3.1) tipY = lerp(15.5, 3.15, easeOutCubic(clamp01((t - .9) / 2.2)));
+            else if (t < 4.4) tipY = 3.15 + .13 * Math.sin(t * 5.2) + (t - 3.1) * .08;
+            else if (t < IMP) { const u = (t - 4.4) / (IMP - 4.4); tipY = lerp(3.5, .05, easeInCubic(u)); }
             else tipY = .05;
-            const sway = Math.sin(t * 2.1) * .07 * (1 - smoothstep(clamp01((t - 1.3) / .4)));
+            const sway = Math.sin(t * 2.1) * .07 * (1 - smoothstep(clamp01((t - 3.4) / .7)));
             const SW = M4.chain(MT(tx + sway, tipY, tz), MRY(.3 + t * .22), MS(1.82));
-            out.fxActors.push({ mesh: FX.m['sword' + color], model: SW, color: [1, 1, 1], intensity: 2.5 + (t > 1.3 && t < IMP ? .6 * Math.sin(t * 32) : 0), alpha: swordFade });
-            const wingA = smoothstep(clamp01((t - .35) / .45)) * swordFade;
+            out.fxActors.push({ mesh: FX.m['sword' + color], model: SW, color: [1, 1, 1], intensity: 2.5 + (t > 3.8 && t < IMP ? .6 * Math.sin(t * 32) : 0), alpha: swordFade });
+            const wingA = smoothstep(clamp01((t - 1.5) / .7)) * swordFade;
             if (wingA > .01) {
               const spread = .7 + .12 * Math.sin(t * 3.6);
               out.fxActors.push({ mesh: FX.m['wingR' + color], model: M4.chain(SW, MT(.22, 3.05, .42), MRX(-.25), MRZ(-spread)), color: [1, 1, 1], intensity: 1.95, alpha: wingA });
@@ -3766,38 +3952,48 @@ void main() {
           for (const p of pillars) {
             const px = tx + Math.cos(p.a) * p.r, pz = tz + Math.sin(p.a) * p.r;
             makePillar(out, t, p.t0, p.dur, px, pz, pal, { radius: .48, height: 6.6, intensity: 3.6, color: pal.main, taper: true, soft: 1.3 });
-            if (t >= IMP) makePillar(out, t, IMP, .72, px, pz, pal, { radius: .65, height: 9.2, intensity: 4.2, color: pal.hot, soft: 1.2 });
+            if (t >= IMP) {
+              makePillar(out, t, IMP, 1.05, px, pz, pal, { radius: .65, height: 9.2, intensity: 4.2, color: pal.hot, soft: 1.2 });
+              makePillar(out, t, IMP + .38, .9, px, pz, pal, { radius: .45, height: 7.4, intensity: 3.8, color: pal.soft, soft: 1.2 });
+            }
           }
-          // Floating embers spiralling up before impact.
-          if (t > .35 && t < IMP + .2) {
-            lastEmber += 3;
+          // Floating embers spiralling up before impact, drifting embers after.
+          if (t > .5 && t < IMP + 2.3) {
+            lastEmber += 2.4;
             while (lastEmber >= 1) {
               lastEmber -= 1;
-              const a = rnd(TAU), rr = rnd(2.6, 1.2);
-              spawnParticle(tx + Math.cos(a) * rr, rnd(.25, .1), tz + Math.sin(a) * rr, -Math.sin(a) * rnd(.9, .3), rnd(3.4, 1.4), Math.cos(a) * rnd(.9, .3), {
-                life: rnd(1.4, .6), size: rnd(.11, .035), color: pick([pal.hot, pal.main, pal.soft, pal.deep]), bright: 4.6, drag: .5, grav: .8, fadePow: 1.3,
-              });
+              if (t < IMP) {
+                const a = rnd(TAU), rr = rnd(2.6, 1.2);
+                spawnParticle(tx + Math.cos(a) * rr, rnd(.25, .1), tz + Math.sin(a) * rr, -Math.sin(a) * rnd(.9, .3), rnd(3.4, 1.4), Math.cos(a) * rnd(.9, .3), {
+                  life: rnd(1.4, .6), size: rnd(.11, .035), color: pick([pal.hot, pal.main, pal.soft, pal.deep]), bright: 4.6, drag: .5, grav: .8, fadePow: 1.3,
+                });
+              } else {
+                const a = rnd(TAU), rr = rnd(3.2, .5);
+                spawnParticle(tx + Math.cos(a) * rr, rnd(1.0, .1), tz + Math.sin(a) * rr, Math.cos(a) * rnd(1.2, .2), rnd(2.2, .5), Math.sin(a) * rnd(1.2, .2), {
+                  life: rnd(1.8, .7), size: rnd(.12, .038), color: pick([pal.hot, pal.main, pal.soft, pal.deep]), bright: 4.2, drag: 1.0, grav: .4, fadePow: 1.3,
+                });
+              }
             }
           }
           if (t >= IMP) {
             const dt = t - IMP;
-            makePillar(out, t, IMP, .86, tx, tz, pal, { radius: 2.2, height: 11.8, intensity: 4.0, color: pal.hot, soft: 1.1 });
-            makePillar(out, t, IMP + .04, .7, tx, tz, pal, { radius: .95, height: 12.5, intensity: 4.2, color: pal.soft, soft: 1.2 });
-            makePillar(out, t, IMP + .22, .6, tx, tz, pal, { radius: 1.5, height: 10.5, intensity: 3.8, color: pal.main, soft: 1.2 });
-            makeShock(out, t, IMP, tx, tz, 6.2, pal, { dur: .9 });
-            makeShock(out, t, IMP + .08, tx, tz, 4.6, pal, { dur: .82, color: pal.hot, alpha: 1 });
-            makeShock(out, t, IMP + .22, tx, tz, 7.0, pal, { dur: 1.0, alpha: .85 });
-            const su = clamp01(dt / .78);
+            makePillar(out, t, IMP, 1.35, tx, tz, pal, { radius: 2.2, height: 11.8, intensity: 4.0, color: pal.hot, soft: 1.1 });
+            makePillar(out, t, IMP + .04, 1.15, tx, tz, pal, { radius: .95, height: 12.5, intensity: 4.2, color: pal.soft, soft: 1.2 });
+            makePillar(out, t, IMP + .22, 1.0, tx, tz, pal, { radius: 1.5, height: 10.5, intensity: 3.8, color: pal.main, soft: 1.2 });
+            makeShock(out, t, IMP, tx, tz, 6.2, pal, { dur: 1.25 });
+            makeShock(out, t, IMP + .15, tx, tz, 4.8, pal, { dur: 1.3, color: pal.hot, alpha: 1 });
+            makeShock(out, t, IMP + .45, tx, tz, 7.6, pal, { dur: 1.7, alpha: .85 });
+            makeShock(out, t, IMP + .85, tx, tz, 8.6, pal, { dur: 1.8, alpha: .45 });
+            const su = clamp01(dt / 1.55);
             if (su < 1) {
-              const al = Math.pow(1 - su, 2.1), rr = .45 + easeOutCubic(su) * 4.4;
+              const al = Math.pow(1 - su, 2.0), rr = .45 + easeOutCubic(su) * 5.2;
               rimActor(out, tx, .9, tz, rr, { color: pal.hot, intensity: 3.0, power: 2.2, alpha: al * .62 });
               rimActor(out, tx, .9, tz, rr * .74, { color: pal.main, intensity: 2.5, power: 2.5, alpha: al * .46 });
               rimActor(out, tx, .9, tz, rr * 1.04, { color: pal.deep, intensity: 1.9, power: 2.3, alpha: al * .34 });
             }
-            const fl = Math.exp(-dt * 3.5);
+            const fl = Math.exp(-dt * 2.8);
             out.lights.push({ pos: [tx, 2.2, tz], color: colScale(pal.hot, 18 * fl) });
-            out.lights.push({ pos: [tx, 6.2, tz], color: colScale(pal.main, 10 * Math.exp(-dt * 2.2)) });
-            if (dt > .2 && dt < .24) screenKick({ flash: .24, chroma: .28, shake: .7 });
+            out.lights.push({ pos: [tx, 6.2, tz], color: colScale(pal.main, 10 * Math.exp(-dt * 2.0)) });
           }
           return out.env;
         },
@@ -3806,7 +4002,9 @@ void main() {
     }
 
     function makeFinisher(kind, ctx) {
-      return [null, finisherPawn, finisherKnight, finisherBishop, finisherRook, finisherQueen, finisherKing][kind](ctx);
+      const def = [null, finisherPawn, finisherKnight, finisherBishop, finisherRook, finisherQueen, finisherKing][kind](ctx);
+      def.focus = [ctx.tx, SIMPLE_CAM.focusY, ctx.tz];
+      return def;
     }
 
     function playFinisher(def) {
@@ -3853,6 +4051,11 @@ void main() {
     // =========================================================================
     // 7. Camera, tweens and picking
     // =========================================================================
+    const DEG = Math.PI / 180;
+    const SIMPLE_CAM = {
+      yaw: 22 * DEG, topTilt: 5 * DEG, gameZoom: 1.08,
+      yawJitter: 35 * DEG, tiltMin: 10 * DEG, tiltMax: 20 * DEG, zoom: 1.5, focusY: 2.0,
+    };
     const CAM = {
       theta: 0, pitch: .74, zoom: 1, targetY: .55,
       curTheta: 0, curPitch: .74, curZoom: 1, curTargetY: .55,
@@ -3864,7 +4067,26 @@ void main() {
       return Math.max(13.0, 5.25 / (Math.tan(fov / 2) * aspect));
     }
     function portraitLift(aspect) { return (1 - smoothstep(clamp01((aspect - .55) / .75))) * .52; }
+    function simpleGameplayCam(ty = .55) {
+      const fov = .72, r = fitRadius(fov) * SIMPLE_CAM.gameZoom;
+      const theta = orbitHomeTheta() + SIMPLE_CAM.yaw, p = Math.PI / 2 - SIMPLE_CAM.topTilt;
+      return { pos: [Math.sin(theta) * Math.cos(p) * r, ty + Math.sin(p) * r, Math.cos(theta) * Math.cos(p) * r], target: [0, ty, 0], fov };
+    }
+    function simpleCineCam(c) {
+      const v = c.simpleView || (c.simpleView = {
+        yaw: rnd(SIMPLE_CAM.yawJitter, -SIMPLE_CAM.yawJitter),
+        tilt: rnd(SIMPLE_CAM.tiltMax, SIMPLE_CAM.tiltMin),
+      });
+      const focus = c.focus || [0, SIMPLE_CAM.focusY, 0], fov = .72;
+      const r = fitRadius(fov) * SIMPLE_CAM.gameZoom * SIMPLE_CAM.zoom;
+      const theta = orbitHomeTheta() + SIMPLE_CAM.yaw + v.yaw, cp = Math.cos(v.tilt);
+      return {
+        pos: [focus[0] + Math.sin(theta) * cp * r, focus[1] + Math.sin(v.tilt) * r, focus[2] + Math.cos(theta) * cp * r],
+        target: focus.slice(), fov,
+      };
+    }
     function gameplayCam(theta, pitch, zoom, ty) {
+      if (uiSettings.simpleCam) return simpleGameplayCam(ty);
       const fov = .72, r = fitRadius(fov) * zoom;
       const p = Math.min(1.18, pitch + portraitLift(R.w / R.h));
       return { pos: [Math.sin(theta) * Math.cos(p) * r, ty + Math.sin(p) * r, Math.cos(theta) * Math.cos(p) * r], target: [0, ty, 0], fov };
@@ -3898,7 +4120,7 @@ void main() {
       CAM.titleBlend += (tb - CAM.titleBlend) * (1 - Math.exp(-dt * 3.1));
       if (Math.abs(CAM.titleBlend - tb) < .002) CAM.titleBlend = tb;
       let desired;
-      if (CINE.current) desired = CINE.current.camera(CINE.current.t);
+      if (CINE.current) desired = uiSettings.simpleCam ? simpleCineCam(CINE.current) : CINE.current.camera(CINE.current.t);
       else {
         const g = gameplayCam(CAM.curTheta, CAM.curPitch, CAM.curZoom, CAM.curTargetY);
         if (CAM.titleBlend > .002) {
@@ -4005,11 +4227,11 @@ void main() {
 
     const SETTINGS_KEY = 'kajoom.settings.v1';
     const wantsReduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const uiSettings = { sound: true, cinema: !wantsReduced, shake: !wantsReduced };
+    const uiSettings = { sound: true, cinema: !wantsReduced, shake: !wantsReduced, simpleCam: true };
     try {
       const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
       if (stored && typeof stored === 'object') {
-        for (const k of ['sound', 'cinema', 'shake']) if (typeof stored[k] === 'boolean') uiSettings[k] = stored[k];
+        for (const k of ['sound', 'cinema', 'shake', 'simpleCam']) if (typeof stored[k] === 'boolean') uiSettings[k] = stored[k];
       }
     } catch (e) { /* private mode / bad json: defaults are fine */ }
     function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(uiSettings)); } catch (e) {} }
@@ -4017,6 +4239,7 @@ void main() {
       $('setSound').setAttribute('aria-checked', String(uiSettings.sound));
       $('setCinema').setAttribute('aria-checked', String(uiSettings.cinema));
       $('setShake').setAttribute('aria-checked', String(uiSettings.shake));
+      $('setSimple').setAttribute('aria-checked', String(uiSettings.simpleCam));
       const btn = $('btnSound');
       btn.querySelector('.sound-on').hidden = !uiSettings.sound;
       btn.querySelector('.sound-off').hidden = uiSettings.sound;
@@ -4026,7 +4249,7 @@ void main() {
     const CODEX_INFO = {
       1: ['Pawn', 'Starfall Lance', 'Humble on foot, devastating from above. Five spectral lances spear the square — the last one splits the world.'],
       2: ['Knight', 'Tempest Drake', 'A living storm spirals down from the clouds and tears straight through its prey.'],
-      3: ['Bishop', "Seraph's Edict", 'A sword of judgment descends beneath a choir of light. Few survive the verdict.'],
+      3: ['Bishop', "Seraph's Edict", 'A guardian fairy rises and looses a rain of arrows before a sword of judgment descends.'],
       4: ['Rook', "Titan's Verdict", 'An astral colossus rises behind the board and answers with a world-breaking hammer.'],
       5: ['Queen', 'Eclipse Requiem', 'A captive eclipse gorges on the light around it, collapses, and detonates in a silent supernova.'],
       6: ['King', 'Solar Catastrophe', 'A crowned sun, a divine blade, and a ring of fire. When the king takes, the world is remade.'],
@@ -4280,7 +4503,7 @@ void main() {
         { t: D, ...camEnd },
       ];
       const def = {
-        duration: D, events,
+        duration: D, events, focus: [lx, SIMPLE_CAM.focusY, lz],
         camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           const dimT = smoothstep(clamp01((t - .04) / .5)) * (1 - smoothstep(clamp01((t - 1.55) / .3)));
@@ -4596,9 +4819,9 @@ void main() {
           if (e.pointerId === CAM.dragPointer) CAM.moved += Math.abs(dx) + Math.abs(dy);
           if (CAM.pointers.size === 2) {
             const pts = [...CAM.pointers.values()], d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-            if (CAM.pinchDist > 4 && d > 4) CAM.zoom = clamp(CAM.zoom * CAM.pinchDist / d, .62, 1.46);
+            if (!uiSettings.simpleCam && CAM.pinchDist > 4 && d > 4) CAM.zoom = clamp(CAM.zoom * CAM.pinchDist / d, .62, 1.46);
             CAM.pinchDist = d;
-          } else if (e.pointerId === CAM.dragPointer && CAM.moved > 5 && !CINE.current && !APP.busy && !APP.aiThinking) {
+          } else if (e.pointerId === CAM.dragPointer && CAM.moved > 5 && !uiSettings.simpleCam && !CINE.current && !APP.busy && !APP.aiThinking) {
             CAM.theta -= dx * .006; CAM.pitch = clamp(CAM.pitch + dy * .0045, .2, 1.16);
             cv.classList.add('dragging'); APP.hoverId = 0;
           }
@@ -4628,7 +4851,7 @@ void main() {
       cv.addEventListener('pointercancel', e => { CAM.pointers.delete(e.pointerId); cv.classList.remove('dragging'); });
       cv.addEventListener('pointerleave', () => { if (!CAM.pointers.size) { APP.hoverId = 0; cv.classList.remove('pointing'); } });
       cv.addEventListener('wheel', e => {
-        if (APP.screen !== 'playing') return;
+        if (APP.screen !== 'playing' || uiSettings.simpleCam) return;
         e.preventDefault();
         CAM.zoom = clamp(CAM.zoom * Math.exp(e.deltaY * .0011), .62, 1.46);
       }, { passive: false });
@@ -4664,6 +4887,7 @@ void main() {
       $('setSound').addEventListener('click', () => setSwitch('setSound', 'sound'));
       $('setCinema').addEventListener('click', () => setSwitch('setCinema', 'cinema'));
       $('setShake').addEventListener('click', () => setSwitch('setShake', 'shake'));
+      $('setSimple').addEventListener('click', () => setSwitch('setSimple', 'simpleCam'));
       $('btnUndo').addEventListener('click', () => { Sound.ui(); undoMove(); });
       $('btnNew').addEventListener('click', () => { Sound.ui(); if (!APP.busy && !APP.aiThinking) startGame(); });
       $('btnMenu').addEventListener('click', () => { if (APP.busy && !APP.aiThinking) return; goMenu(); });

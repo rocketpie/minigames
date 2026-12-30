@@ -350,3 +350,70 @@ test('page wrapper: WASM AI returns a legal move and finishes mate in one', () =
   assert.equal(done.state.status, 'checkmate');
   assert.equal(done.state.winner, 0);
 });
+
+test('cinematic finishers run 6s to 10s, keep the camera looking down, and bishop summons a fairy with arrows', () => {
+  run(`R.meshes.lowSphere = {}; R.meshes.thickTorus = {}; R.meshes.unitTorus = {};
+    for (let s = 0; s < 2; s++) {
+      FX.dragons[s] = { body: {}, wingL: {}, wingR: {} };
+      FX.fairies[s] = { body: {}, wingL: {}, wingR: {} };
+      for (const k of ['lance', 'sword', 'crown', 'wingR', 'wingL', 'arrow']) FX.m[k + s] = {};
+    }`);
+  const names = ['finisherPawn', 'finisherKnight', 'finisherBishop', 'finisherRook', 'finisherQueen', 'finisherKing'];
+  const expected = [6, 6.8, 7.8, 8.8, 9.8, 10];
+  names.forEach((name, i) => {
+    const summary = js(run(`(() => {
+      const d = ${name}({ pal: PAL[0], color: 0, kind: ${i + 1}, tx: 1, tz: -1,
+        cam0: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 },
+        camEnd: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 }, victim: null });
+      let minMargin = 99, maxFx = 0, fairy = false, arrows = false;
+      for (let t = 0; t <= d.duration; t += .1) {
+        const c = d.camera(t);
+        minMargin = Math.min(minMargin, c.pos[1] - c.target[1]);
+        const out = { litActors: [], fxActors: [], runes: [], lights: [], env: null };
+        d.addFrame(Math.min(t, d.duration), out);
+        maxFx = Math.max(maxFx, out.fxActors.length);
+        if (out.litActors.some(a => a.mesh === FX.fairies[0].body)) fairy = true;
+        if (out.fxActors.some(a => a.mesh === FX.m.arrow0)) arrows = true;
+      }
+      return { duration: d.duration, minMargin, maxFx, fairy, arrows };
+    })()`));
+    assert.equal(summary.duration, expected[i], `${name} duration`);
+    assert.ok(summary.minMargin > 1.0, `${name} camera should stay above its target`);
+    assert.ok(summary.maxFx > 0, `${name} should draw effects`);
+    if (name === 'finisherBishop') assert.ok(summary.fairy && summary.arrows, 'bishop should show the fairy and flying arrows');
+  });
+  // Rune overlay quad: four vertices of pos(3)+uv(2), not a scrambled 21-float fold.
+  const runeQuad = html.match(/gl\.bufferData\(gl\.ARRAY_BUFFER, new Float32Array\(\[([\s\S]*?)\]\), gl\.STATIC_DRAW\);\s*gl\.enableVertexAttribArray\(0\); gl\.vertexAttribPointer\(0, 3, gl\.FLOAT, false, 20, 0\);/);
+  assert.ok(runeQuad);
+  assert.deepEqual(runeQuad[1].match(/-?\d+(?:\.\d+)?/g).map(Number), [-1, 0, -1, -1, -1, 1, 0, -1, 1, -1, 1, 0, 1, 1, 1, -1, 0, 1, -1, 1]);
+});
+
+test('simple camera is on by default: top-down gameplay pose and random wide near-level finisher framing', () => {
+  assert.equal(run('uiSettings.simpleCam'), true);
+  const info = js(run(`(() => {
+    R.w = 1600; R.h = 900; APP.mode = 'local'; APP.humanColor = 0;
+    uiSettings.simpleCam = true;
+    const polar = c => {
+      const dx = c.pos[0] - c.target[0], dy = c.pos[1] - c.target[1], dz = c.pos[2] - c.target[2], r = Math.hypot(dx, dy, dz);
+      return { r, elev: Math.asin(dy / r) * 180 / Math.PI, yaw: Math.atan2(dx, dz) * 180 / Math.PI };
+    };
+    const gp = polar(gameplayCam(0, .74, 1, .55));
+    const cine = { focus: [1, 2, -1] };
+    const a = simpleCineCam(cine), b = simpleCineCam(cine);
+    const cp = polar(a);
+    const drift = Math.hypot(a.pos[0] - b.pos[0], a.pos[1] - b.pos[1], a.pos[2] - b.pos[2]);
+    uiSettings.simpleCam = false;
+    const off = polar(gameplayCam(0, .74, 1, .55));
+    uiSettings.simpleCam = true;
+    return { gp, cp, drift, target: a.target, off };
+  })()`));
+  assert.ok(info.gp.elev > 83 && info.gp.elev < 87, `simple gameplay elevation ${info.gp.elev}`);
+  assert.ok(Math.abs(info.gp.yaw) > 15 && Math.abs(info.gp.yaw) < 30, `simple gameplay yaw ${info.gp.yaw}`);
+  assert.ok(info.cp.elev >= 10 && info.cp.elev <= 20, `simple finisher elevation ${info.cp.elev}`);
+  const relativeYaw = info.cp.yaw - info.gp.yaw;
+  assert.ok(relativeYaw >= -35.01 && relativeYaw <= 35.01, `simple finisher relative yaw ${relativeYaw}`);
+  assert.ok(info.cp.r > info.gp.r * 1.3, 'simple finisher camera should zoom out');
+  assert.equal(info.drift, 0, 'simple finisher angle should stay fixed for the whole cinematic');
+  assert.deepEqual(info.target, [1, 2, -1]);
+  assert.ok(Math.abs(info.off.elev - 42.4) < .5, 'turning simple camera off restores the orbit pitch');
+});
