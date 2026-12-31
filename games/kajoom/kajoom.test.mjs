@@ -116,6 +116,7 @@ function makeNode() {
 const nodes = new Map();
 const ctx = {
   document: {
+    body: makeNode(),
     getElementById(id) { if (!nodes.has(id)) nodes.set(id, makeNode()); return nodes.get(id); },
     createElement: makeNode, querySelectorAll: () => [], querySelector: () => null, addEventListener() {},
   },
@@ -351,38 +352,42 @@ test('page wrapper: WASM AI returns a legal move and finishes mate in one', () =
   assert.equal(done.state.winner, 0);
 });
 
-test('cinematic finishers run 6s to 10s, keep the camera looking down, and bishop summons a fairy with arrows', () => {
+test('cinematic finishers keep downward cameras, bishop summons a fairy with big arrows, knight has a horse and queen a dragon', () => {
   run(`R.meshes.lowSphere = {}; R.meshes.thickTorus = {}; R.meshes.unitTorus = {};
     for (let s = 0; s < 2; s++) {
       FX.dragons[s] = { body: {}, wingL: {}, wingR: {} };
       FX.fairies[s] = { body: {}, wingL: {}, wingR: {} };
-      for (const k of ['lance', 'sword', 'crown', 'wingR', 'wingL', 'arrow']) FX.m[k + s] = {};
+      FX.horses[s] = { body: {}, leg: {} };
+      for (const k of ['lance', 'sword', 'crown', 'wingR', 'wingL', 'arrow', 'pitchfork']) FX.m[k + s] = {};
     }`);
   const names = ['finisherPawn', 'finisherKnight', 'finisherBishop', 'finisherRook', 'finisherQueen', 'finisherKing'];
-  const expected = [6, 6.8, 7.8, 8.8, 9.8, 10];
+  const expected = [5.5, 6.0, 7.25, 7.6, 7.55, 8.6];
   names.forEach((name, i) => {
     const summary = js(run(`(() => {
       const d = ${name}({ pal: PAL[0], color: 0, kind: ${i + 1}, tx: 1, tz: -1,
         cam0: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 },
         camEnd: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 }, victim: null });
-      let minMargin = 99, maxFx = 0, fairy = false, arrows = false, pillar = false;
+      let minMargin = 99, maxDraw = 0, fairy = false, arrows = false, horse = false, dragon = false, arrowScale = 0;
       for (let t = 0; t <= d.duration; t += .1) {
         const c = d.camera(t);
         minMargin = Math.min(minMargin, c.pos[1] - c.target[1]);
         const out = { litActors: [], fxActors: [], runes: [], lights: [], env: null };
         d.addFrame(Math.min(t, d.duration), out);
-        maxFx = Math.max(maxFx, out.fxActors.length);
+        maxDraw = Math.max(maxDraw, out.fxActors.length + out.litActors.length);
         if (out.litActors.some(a => a.mesh === FX.fairies[0].body)) fairy = true;
         if (out.fxActors.some(a => a.mesh === FX.m.arrow0)) arrows = true;
-        if (out.fxActors.some(a => a.insideOnly)) pillar = true;
+        if (out.litActors.some(a => a.mesh === FX.horses[0].body)) horse = true;
+        if (out.fxActors.some(a => a.mesh === FX.dragons[0].body)) dragon = true;
+        for (const a of out.fxActors) if (a.mesh === FX.m.arrow0) arrowScale = Math.max(arrowScale, Math.hypot(a.model[0], a.model[1], a.model[2]));
       }
-      return { duration: d.duration, minMargin, maxFx, fairy, arrows, pillar };
+      return { duration: d.duration, minMargin, maxDraw, fairy, arrows, horse, dragon, arrowScale };
     })()`));
     assert.equal(summary.duration, expected[i], `${name} duration`);
     assert.ok(summary.minMargin > 1.0, `${name} camera should stay above its target`);
-    assert.ok(summary.maxFx > 0, `${name} should draw effects`);
-    assert.ok(summary.pillar, `${name} light pillars should render inside-only`);
-    if (name === 'finisherBishop') assert.ok(summary.fairy && summary.arrows, 'bishop should show the fairy and flying arrows');
+    assert.ok(summary.maxDraw > 0, `${name} should draw effects`);
+    if (name === 'finisherKnight') assert.ok(summary.horse, 'knight should summon the giant horse');
+    if (name === 'finisherBishop') assert.ok(summary.fairy && summary.arrows && summary.arrowScale > 1.5, 'bishop should show the fairy and big flying arrows');
+    if (name === 'finisherQueen') assert.ok(summary.dragon, 'queen should also include the storm dragon');
   });
   // Rune overlay quad: four vertices of pos(3)+uv(2), not a scrambled 21-float fold.
   const runeQuad = html.match(/gl\.bufferData\(gl\.ARRAY_BUFFER, new Float32Array\(\[([\s\S]*?)\]\), gl\.STATIC_DRAW\);\s*gl\.enableVertexAttribArray\(0\); gl\.vertexAttribPointer\(0, 3, gl\.FLOAT, false, 20, 0\);/);
@@ -396,6 +401,51 @@ test('kajoom shows the deployed version from version.txt in its title tech line'
   const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(index, /fetch\('version\.txt', \{ cache: 'no-store' \}\)/);
   assert.match(index, /url\.searchParams\.set\('v', version\)/);
+});
+
+test('pawn pitchfork catapults the victim, and checkmate clears the board around a persistent winning crown', () => {
+  run(`R.meshes.pieces[1][1] = { vao: {}, count: 0 };`);
+  const pawn = js(run(`(() => {
+    const victim = { alive: true, color: 1, kind: 1 };
+    const d = finisherPawn({ pal: PAL[0], color: 0, kind: 1, tx: 1, tz: -1, victim,
+      cam0: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 },
+      camEnd: { pos: [0, 9.5, 9.8], target: [0, .55, 0], fov: .72 } });
+    const out = { litActors: [], fxActors: [], runes: [], lights: [], env: null };
+    d.addFrame(3.7, out);
+    const fork = out.fxActors.some(a => a.mesh === FX.m.pitchfork0);
+    d.events.forEach(e => e.fn());
+    out.litActors.length = 0;
+    d.addFrame(4.1, out);
+    return { fork, victimAlive: victim.alive, flyingVictim: out.litActors.some(a => a.mesh === R.meshes.pieces[1][1]) };
+  })()`));
+  assert.ok(pawn.fork && !pawn.victimAlive && pawn.flyingVictim);
+
+  const board = boardFrom({ e1: 'K', a8: 'k', d5: 'Q', h7: 'p', a2: 'P' });
+  const mate = js(run(`(() => {
+    APP.game = { board: ${JSON.stringify(board)}, turn: 1, status: 'checkmate', winner: 0, captured: [[], []], last: null, inCheck: true };
+    APP.mode = 'local'; APP.humanColor = 0; APP.screen = 'playing';
+    for (let c = 0; c < 2; c++) for (let k = 1; k <= 6; k++) R.meshes.pieces[c][k] = { c, k };
+    rebuildVisuals(APP.game);
+    playCheckmateSequence(0, ${at('a8')});
+    const cine = CINE.current;
+    cine.events.slice().sort((a, b) => a.t - b.t).forEach(e => e.fn());
+    const alive = VIS.pieces.filter(p => p.alive).map(p => [p.color, p.kind]);
+    const out = { litActors: [], fxActors: [], runes: [], lights: [], env: null };
+    cine.addFrame(1.8, out);
+    const flying = out.litActors.length;
+    endCinematic(false);
+    const frame = buildFrame(.016, 1, { pos: [0, 8, 12], target: [0, 1, 0], fov: .72 });
+    return {
+      alive, flying, pieces: frame.pieces.length,
+      crown: frame.fxActors.some(a => a.mesh === FX.m.crown0),
+      victory: { active: VICTORY.active, color: VICTORY.color },
+    };
+  })()`));
+  assert.deepEqual(mate.alive, [[0, 6]], 'only the winning king remains');
+  assert.ok(mate.flying > 0, 'other pieces should be blown off the board');
+  assert.equal(mate.pieces, 1);
+  assert.ok(mate.crown, 'winning king keeps the hovering crown after the cinematic');
+  assert.deepEqual(mate.victory, { active: true, color: 0 });
 });
 
 test('simple camera is on by default: top-down gameplay pose and random wide near-level finisher framing', () => {

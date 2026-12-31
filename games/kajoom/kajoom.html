@@ -360,6 +360,10 @@
       backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 1;
       animation: modalIn .28s ease both;
     }
+    #resultModal {
+      background: radial-gradient(ellipse at 50% 45%, rgba(9, 10, 24, .26), rgba(2, 3, 9, .46));
+      backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px);
+    }
     @keyframes modalIn { from { opacity: 0; } to { opacity: 1; } }
     .sheet {
       width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto;
@@ -672,8 +676,8 @@
       <h2 id="helpTitle">How to wage war</h2>
       <p>Kajoom is full classic chess: castling, en passant, promotion, checkmate, stalemate and draw by repetition, fifty moves or insufficient material. Tap a piece, then a glowing square. Captures unleash a cinematic finisher.</p>
       <div class="manual-grid">
-        <div class="manual-item"><div class="mi-glyph">♙</div><div><b>Starfall Lance</b><span>Spectral lances spear the victim from the heavens.</span></div></div>
-        <div class="manual-item"><div class="mi-glyph">♘</div><div><b>Tempest Drake</b><span>A storm dragon spirals down and tears through the target.</span></div></div>
+        <div class="manual-item"><div class="mi-glyph">♙</div><div><b>Starfall Pitchfork</b><span>Spectral daggers drop from above, then a pitchfork erupts from below and catapults the victim away.</span></div></div>
+        <div class="manual-item"><div class="mi-glyph">♘</div><div><b>Colossus Stampede</b><span>A giant horse thunders in from the distance and tramples its prey under a flurry of hooves.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♗</div><div><b>Seraph's Edict</b><span>A guardian fairy looses a rain of arrows, then a sword of judgment falls.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♖</div><div><b>Titan's Verdict</b><span>An astral colossus brings down a world-breaking hammer.</span></div></div>
         <div class="manual-item"><div class="mi-glyph">♕</div><div><b>Eclipse Requiem</b><span>A captive eclipse swells, devours the light and detonates.</span></div></div>
@@ -708,8 +712,8 @@ const ENGINE_WASM_B64 = 'AGFzbQEAAAABMQhgAAF/YAAAYAN/f38Bf2ABfwF/YAN/f38AYAV/f39
       { 1: '♟', 2: '♞', 3: '♝', 4: '♜', 5: '♛', 6: '♚' },
     ];
     const FINISHERS = {
-      1: { name: 'STARFALL LANCE', sub: 'The heavens answer the humble.' },
-      2: { name: 'TEMPEST DRAKE', sub: 'The storm takes wing.' },
+      1: { name: 'STARFALL PITCHFORK', sub: 'The lowliest hand strikes last.' },
+      2: { name: 'COLOSSUS STAMPEDE', sub: 'Four hooves. No mercy.' },
       3: { name: "SERAPH'S EDICT", sub: 'Heaven renders its verdict.' },
       4: { name: "TITAN'S VERDICT", sub: 'The earth remembers its masters.' },
       5: { name: 'ECLIPSE REQUIEM', sub: 'Night devours the sun.' },
@@ -2526,7 +2530,6 @@ void main() {
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST);
       for (const a of actors) {
         if (a.opaque || a.kind === 'hidden') continue;
-        if (a.insideOnly) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE);
         if (a.kind === 'rim') {
           const p = R.P.rim; gl.useProgram(p.prog);
           gl.uniformMatrix4fv(U(p, 'uVP'), false, R.vp);
@@ -2549,7 +2552,6 @@ void main() {
         }
         gl.bindVertexArray(a.mesh.vao); gl.drawElements(gl.TRIANGLES, a.mesh.count, gl.UNSIGNED_INT, 0);
       }
-      gl.disable(gl.CULL_FACE);
       // Particles.
       if (R.particles.list.length) {
         const pp = R.P.particle; gl.useProgram(pp.prog);
@@ -2750,7 +2752,7 @@ void main() {
       };
     })();
 
-    const FX = { m: {}, dragons: [], wings: [], swords: [], crowns: [], titans: [], hammers: [], fairies: [] };
+    const FX = { m: {}, dragons: [], wings: [], swords: [], crowns: [], titans: [], hammers: [], fairies: [], horses: [] };
 
     function gradientTubeGeo(stops, segs = 24) {
       const g = new Geo(); const base = g.nv;
@@ -3014,6 +3016,62 @@ void main() {
       }
       return g;
     }
+    function buildHorseGeo(pal) {
+      const g = new Geo(), leg = new Geo();
+      const mBody = [.12, .42, .7], mGold = [1, .24, .15], mGlow = [.2, .3, 2.0], mHoof = [.75, .32, .1];
+      // Torso, chest and rump.
+      g.sphereAt(0, 2.28, .05, .86, .92, 1.52, pal.main, mBody, { segs: 20, rings: 13 });
+      g.sphereAt(0, 2.36, -1.02, .76, .82, .76, pal.soft, mBody, { segs: 18, rings: 11 });
+      g.sphereAt(0, 2.28, 1.18, .8, .86, .76, pal.main, mBody, { segs: 18, rings: 11 });
+      // Neck, head and muzzle (-Z is forward).
+      g.tube([0, 2.78, -1.2], [0, 3.55, -1.86], .6, .44, 14, pal.main, mBody);
+      g.tube([0, 3.45, -1.78], [0, 3.86, -2.25], .46, .39, 14, pal.soft, mBody);
+      g.sphere(M4.chain(MT(0, 3.86, -2.4), MRX(.22), MS(.4, .44, .58)), pal.soft, mBody, { segs: 16, rings: 10 });
+      g.sphere(M4.chain(MT(0, 3.62, -2.92), MRX(.14), MS(.3, .27, .38)), pal.deep, mBody, { segs: 14, rings: 8 });
+      for (const sx of [-1, 1]) {
+        g.tube([sx * .17, 4.12, -2.16], [sx * .25, 4.58, -2.1], .12, .02, 7, pal.main, mBody);
+        g.sphereAt(sx * .29, 3.9, -2.54, .085, .075, .06, pal.gem, mGlow, { segs: 10, rings: 6 });
+        g.sphereAt(sx * .13, 3.58, -3.22, .05, .045, .04, pal.shade, [0, .4, .2], { segs: 8, rings: 5 });
+      }
+      // Flowing mane strands.
+      for (let i = 0; i < 7; i++) {
+        const u = i / 6, y = 4.15 - u * 1.55, z = -2.28 + u * .94, sx = i % 2 ? .16 : -.16;
+        g.tube([sx, y, z], [sx * 2.1, y - .18, z + .5], .17, .025, 7, i % 2 ? pal.gold : pal.soft, i % 2 ? mGold : mBody);
+      }
+      // Tail.
+      g.tube([0, 2.62, 1.72], [0, 2.45, 2.4], .2, .14, 8, pal.gold, mGold);
+      g.tube([0, 2.45, 2.4], [0, 1.65, 2.9], .14, .025, 8, pal.soft, mBody);
+      g.tube([.14, 2.6, 1.72], [.26, 1.95, 2.62], .11, .02, 7, pal.gold, mGold);
+      g.tube([-.14, 2.6, 1.72], [-.26, 1.95, 2.62], .11, .02, 7, pal.gold, mGold);
+      // Armor harness, saddle and chest emblem.
+      g.torus(M4.chain(MT(0, 2.85, -1.28), MRX(.28)), .56, .095, 24, 7, pal.gold, mGold);
+      g.torus(M4.chain(MT(0, 2.32, -.55), MRX(Math.PI / 2)), .91, .075, 24, 7, pal.gold, mGold);
+      g.torus(M4.chain(MT(0, 2.32, .62), MRX(Math.PI / 2)), .86, .075, 24, 7, pal.gold, mGold);
+      g.box(M4.chain(MT(0, 3.08, .18), MRX(.03)), 1.42, .16, 1.48, pal.gold, mGold);
+      g.box(M4.chain(MT(0, 2.82, .18), MRX(.03)), 1.58, .12, 1.18, pal.deep, mBody);
+      g.box(MT(.83, 2.48, .18), .1, .62, .9, pal.gold, mGold);
+      g.box(MT(-.83, 2.48, .18), .1, .62, .9, pal.gold, mGold);
+      g.sphereAt(0, 2.4, -1.73, .2, .24, .08, pal.hot, mGlow, { segs: 12, rings: 7 });
+      // One leg mesh, instanced at each hip (origin at hip, hoof at y=-1.98).
+      leg.tube([0, 0, 0], [0, -.92, .04], .27, .19, 10, pal.main, mBody);
+      leg.sphereAt(0, -.92, .04, .22, .22, .23, pal.gold, mGold, { segs: 12, rings: 7 });
+      leg.tube([0, -.96, .04], [0, -1.7, .02], .165, .125, 9, pal.soft, mBody);
+      leg.sphereAt(0, -1.68, .02, .17, .16, .18, pal.gold, mGold, { segs: 12, rings: 7 });
+      leg.cylinder(MT(0, -1.98, 0), 0, .28, .25, .2, 9, pal.darkGold, mHoof);
+      return { body: g, leg };
+    }
+    function buildPitchforkGeo(pal) {
+      const g = new Geo(), m = [0, 1, 0];
+      g.tube([0, -3.2, 0], [0, .04, 0], .075, .06, 8, pal.main, m, { alpha: .95 });
+      g.torus(MT(0, -.28, 0), .16, .03, 16, 6, pal.hot, m, .9);
+      g.box(MT(0, .04, 0), 1.06, .15, .16, pal.gold, m, .95);
+      g.sphereAt(0, .04, 0, .15, .15, .15, pal.hot, m, { segs: 10, rings: 6, alpha: 1 });
+      for (const [x, topY] of [[0, 1.2], [-.42, 1.08], [.42, 1.08]]) {
+        g.tube([x, .05, 0], [x, .56, 0], .065, .045, 7, pal.soft, m, { alpha: 1 });
+        g.tube([x, .56, 0], [x, topY, 0], .045, .012, 7, pal.hot, m, { alpha: 1 });
+      }
+      return g;
+    }
     function buildArrowGeo(pal) {
       const g = new Geo(), m = [0, 1, 0];
       g.tube([0, -.72, 0], [0, .52, 0], .035, .03, 6, pal.hot, m, { alpha: 1 });
@@ -3059,7 +3117,10 @@ void main() {
           wingL: buildFairyWing(pal, true).build(gl),
           wingR: buildFairyWing(pal, false).build(gl),
         };
+        const horse = buildHorseGeo(pal);
+        FX.horses[s] = { body: horse.body.build(gl), leg: horse.leg.build(gl) };
         FX.m['arrow' + s] = buildArrowGeo(pal).build(gl);
+        FX.m['pitchfork' + s] = buildPitchforkGeo(pal).build(gl);
       }
       FX.m.shard = buildShardGeo().build(gl);
     }
@@ -3252,7 +3313,7 @@ void main() {
       const fade = u < .5 ? 1 : Math.pow(Math.max(0, 1 - (u - .5) / .5), 1.3);
       const h = (o.height ?? 8) * grow * (o.shrink ? lerp(1, .7, u) : 1);
       const rad = (o.radius ?? 1.1) * (o.taper ? lerp(1.1, .62, u) : 1);
-      out.fxActors.push({ mesh: FX.m.pillar, model: M4.chain(MT(x, o.y ?? .02, z), MS(rad, h, rad)), color: o.color || pal.hot, intensity: (o.intensity ?? 3.8) * .085 * fade, alpha: fade * .88, soft: o.soft ?? 1.15, insideOnly: true });
+      out.fxActors.push({ mesh: FX.m.pillar, model: M4.chain(MT(x, o.y ?? .02, z), MS(rad, h, rad)), color: o.color || pal.hot, intensity: (o.intensity ?? 3.8) * .085 * fade, alpha: fade * .88, soft: o.soft ?? 1.15 });
     }
     function rodModel(p0, p1, r) {
       const d = V3.sub(p1, p0), len = V3.len(d);
@@ -3304,30 +3365,35 @@ void main() {
     function cam0Key(ctx) { return { t: 0, pos: ctx.cam0.pos.slice(), target: ctx.cam0.target.slice(), fov: ctx.cam0.fov }; }
     function camEndKey(ctx, D) { const e = finishCamera(ctx); return { t: D, pos: e.pos.slice(), target: e.target.slice(), fov: e.fov }; }
 
-    // ---- PAWN · Starfall Lance ----
+    // ---- PAWN · Starfall Pitchfork ----
     function finisherPawn(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 6.0, IMP = 3.9, FALL = .34, kill = makeImpactKill(ctx), events = [];
+      const D = 5.5, IMP = 3.9, FALL = .34, FORK0 = IMP - .48, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
-      const lances = [
-        { dx: -.46, dz: .34, t: 1.75, big: false }, { dx: .48, dz: .3, t: 2.2, big: false },
-        { dx: .42, dz: -.42, t: 2.65, big: false }, { dx: -.4, dz: -.38, t: 3.1, big: false },
-        { dx: 0, dz: 0, t: IMP, big: true },
+      const daggers = [
+        { dx: -.46, dz: .34, t: 1.75 }, { dx: .48, dz: .3, t: 2.2 },
+        { dx: .42, dz: -.42, t: 2.65 }, { dx: -.4, dz: -.38, t: 3.1 },
       ];
+      const victim = ctx.victim;
+      const vColor = victim ? victim.color : 1, vKind = victim ? victim.kind : 1;
+      const back = V3.norm([tx - ctx.cam0.pos[0], 0, tz - ctx.cam0.pos[2]]);
       at(0, () => { Sound.riser(IMP, .86, .12); Sound.duck(.16, D - .5); });
       at(.25, () => { showFinisherCard(ctx.kind, color); Sound.bell(880, .045, 1.4); });
       at(IMP - .28, () => hideFinisherCard(false));
-      lances.forEach((l, i) => at(l.t, () => {
-        if (l.big) {
-          kill(true, 1.15);
-          screenKick({ flash: .96, chroma: .62, zoomBlur: .052, shake: 1.0 });
-          Sound.impact(1.2, 1.0); Sound.bell(1046.5, .085, 1.8);
-        } else {
-          Sound.impact(.26, 1.65); Sound.bell(1174.7 + i * 110, .025, .8);
-          screenKick({ shake: .22 });
-          sparkRing([tx + l.dx, .16, tz + l.dz], pal, .18, 12, { speed: 2.6, life: [.22, .62] });
-        }
+      at(FORK0, () => Sound.riser(IMP - FORK0, 1.8, .1));
+      daggers.forEach((d, i) => at(d.t, () => {
+        Sound.impact(.26, 1.65); Sound.bell(1174.7 + i * 110, .025, .8);
+        screenKick({ shake: .22 });
+        sparkRing([tx + d.dx, .16, tz + d.dz], pal, .18, 12, { speed: 2.6, life: [.22, .62] });
       }));
+      at(IMP, () => {
+        kill(false, 1.15);
+        impactBurst([tx, .5, tz], pal, 1.15); spawnShards([tx, .5, tz], pal, 10, 1.0);
+        sparkRing([tx, .16, tz], pal, .7, 28, { speed: 5.5, life: [.35, 1.1] });
+        screenKick({ flash: .96, chroma: .62, zoomBlur: .052, shake: 1.05 });
+        Sound.impact(1.2, 1.0); Sound.bell(1046.5, .085, 1.8);
+        Sound.tone(220, .36, 'triangle', .09, 720, 0, .01); Sound.noise(.5, .14, 'bandpass', 420, 1400, 0, 1.2, .04);
+      });
       at(IMP + .35, () => {
         Sound.impact(.55, 1.25); screenKick({ shake: .5, flash: .16 });
         sparkRing([tx, .18, tz], pal, 1.2, 26, { speed: 4.4, life: [.4, 1.2] });
@@ -3348,24 +3414,45 @@ void main() {
         addFrame(t, out) {
           out.env = baseEnv();
           makeRune(out, t, .14, 4.4, tx, tz, pal, { r: 1.86, alpha: .95, intensity: 2.25, spin: 1.15, grow: .3 });
-          for (const l of lances) {
-            const fadeDur = l.big ? .85 : .6;
-            const u = (t - (l.t - FALL)) / FALL;
-            if (u < 0 || t > l.t + fadeDur) continue;
-            const landed = t - l.t, after = landed > 0 ? landed : 0;
+          for (const d of daggers) {
+            const u = (t - (d.t - FALL)) / FALL;
+            if (u < 0 || t > d.t + .6) continue;
+            const landed = t - d.t, after = landed > 0 ? landed : 0;
             const y = landed >= 0 ? .06 : lerp(10.5, .06, easeInCubic(clamp01(u)));
-            const sc = l.big ? 1.65 : .82;
-            const a = Math.min(1, u / .25) * (landed > 0 ? Math.max(0, 1 - after / fadeDur) : 1);
-            const M = M4.chain(MT(tx + l.dx, y, tz + l.dz), MRY(l.dx * 1.7 + t * .4), MRZ(-l.dx * 1.1 + l.dz * .5), MS(sc));
-            out.fxActors.push({ mesh: FX.m['lance' + color], model: M, color: [1, 1, 1], intensity: 2.8 + (l.big ? .9 : 0), alpha: Math.min(1, a * 1.4) });
-            if (l.big && landed < 0) {
-              out.lights.push({ pos: [tx + l.dx, Math.max(.8, y), tz + l.dz], color: colScale(pal.hot, 5.5), });
+            const a = Math.min(1, u / .25) * (landed > 0 ? Math.max(0, 1 - after / .6) : 1);
+            const M = M4.chain(MT(tx + d.dx, y, tz + d.dz), MRY(d.dx * 1.7 + t * .4), MRZ(-d.dx * 1.1 + d.dz * .5), MS(.82));
+            out.fxActors.push({ mesh: FX.m['lance' + color], model: M, color: [1, 1, 1], intensity: 2.8, alpha: Math.min(1, a * 1.4) });
+          }
+          // Pitchfork thrusts up from below the board and flings the victim away.
+          if (t >= FORK0 && t <= IMP + .95) {
+            const rise = easeOutCubic(clamp01((t - FORK0) / (IMP - FORK0)));
+            let fy = lerp(-4.3, -.15, rise), tilt = 0, alpha = Math.min(1, (t - FORK0) / .12);
+            if (t >= IMP) {
+              const u = clamp01((t - IMP) / .5);
+              fy = lerp(-.15, 1.05, easeOutCubic(u)); tilt = -.6 * s * easeOutCubic(u);
+              alpha = 1 - smoothstep(clamp01((t - IMP - .45) / .5));
+            }
+            if (alpha > .01) {
+              const fm = M4.chain(MT(tx, fy, tz), MRX(tilt), MS(1.3));
+              out.fxActors.push({ mesh: FX.m['pitchfork' + color], model: fm, color: [1, 1, 1], intensity: 4.0, alpha });
+              if (t < IMP + .4) out.lights.push({ pos: [tx, fy + .6, tz], color: colScale(pal.hot, 9) });
+            }
+          }
+          if (victim && R.meshes.pieces && R.meshes.pieces[vColor] && R.meshes.pieces[vColor][vKind]) {
+            const dt = t - IMP;
+            if (dt >= 0 && dt < 1.65) {
+              const p = [tx + back[0] * 5.2 * dt, .28 + 9.5 * dt - 11 * dt * dt, tz + back[2] * 5.2 * dt];
+              const M = M4.chain(MT(...p), MRY(dt * 8.5), MRX(dt * 5.5), MRZ(dt * 4.2), MS(1));
+              out.litActors.push({ mesh: R.meshes.pieces[vColor][vKind], model: M, tint: [1, 1, 1], emisMul: 1.15 });
+              if (Math.random() < .45) spawnParticle(p[0] + rnd(.2, -.2), p[1] + rnd(.2, -.2), p[2] + rnd(.2, -.2), rnd(.4, -.4), rnd(.4, -.4), rnd(.4, -.4), {
+                life: rnd(.5, .2), size: rnd(.12, .04), color: pick([pal.hot, pal.main, pal.soft]), bright: 3.6, drag: 1.2, grav: 0,
+              });
             }
           }
           if (t >= IMP) {
             makeShock(out, t, IMP, tx, tz, 4.1, pal, { dur: 1.05 });
             makeShock(out, t, IMP + .12, tx, tz, 5.2, pal, { dur: 1.2, alpha: .9 });
-            makeShock(out, t, IMP + .4, tx, tz, 6.2, pal, { dur: 1.35, alpha: .55 });
+            makeShock(out, t, IMP + .4, tx, tz, 6.2, pal, { dur: 1.15, alpha: .55 });
             makePillar(out, t, IMP, 1.15, tx, tz, pal, { radius: 1.15, height: 8.6, intensity: 4.2, color: pal.hot });
             makePillar(out, t, IMP + .12, .85, tx, tz, pal, { radius: .68, height: 10.2, intensity: 4.1, color: pal.soft });
           }
@@ -3374,7 +3461,7 @@ void main() {
             out.lights.push({ pos: [tx, 1.5, tz], color: colScale(pal.hot, 34 * fl) });
             out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 20 * Math.exp(-(t - IMP) * 2.2)) });
           }
-          if ((t > IMP - .35 && t < IMP) || (t > IMP && t < IMP + 1.8)) {
+          if ((t > IMP - .35 && t < IMP) || (t > IMP && t < IMP + 1.5)) {
             lastEmber += 2.4;
             while (lastEmber >= 1) {
               lastEmber -= 1;
@@ -3390,99 +3477,125 @@ void main() {
       };
     }
 
-    // ---- KNIGHT · Tempest Drake ----
+    // ---- KNIGHT · Colossus Stampede ----
     function finisherKnight(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 6.8, IMP = 4.35, SP0 = .5, SP1 = 3.1, EXIT = 5.2, kill = makeImpactKill(ctx), events = [], bolts = [];
+      const D = 6.0, IMP = 2.85, RUN_END = 1.45, TRAMP_END = IMP + 2.0;
+      const STOMP_T = .32, STOMP_OFF = .08;
+      const kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
-      const addBolt = (t0, x0, z0, x1, z1, heavy = false, y1 = .45) => {
-        bolts.push({ t0, dur: heavy ? .26 : .2, heavy, pts: makeBoltPath([x0, heavy ? 9.2 : 7.6, z0], [x1, y1, z1], heavy ? 8 : 6, heavy ? .85 : .6) });
-        at(t0, () => { Sound.thunder(heavy ? .72 : .22); screenKick({ flash: heavy ? .3 : .09, chroma: heavy ? .22 : .06, shake: heavy ? .3 : .09 }); });
-      };
-      at(0, () => { Sound.riser(IMP, .82, .12); Sound.duck(.14, D - .5); });
-      at(.25, () => { showFinisherCard(ctx.kind, color); });
+      const toward = [0, 0, s];
+      const START = [tx - 1.6, 0, tz - 8.2 * s], TAKEOFF = [tx - .25, 0, tz - 2.6 * s];
+      const HIPS = [
+        { x: -.56, y: 1.98, z: -.85, front: true }, { x: .56, y: 1.98, z: -.85, front: true },
+        { x: -.58, y: 1.98, z: .85, front: false }, { x: .58, y: 1.98, z: .85, front: false },
+      ];
+      const fract = x => x - Math.floor(x);
+      const stomps = [];
+      for (let i = 0; i < 4; i++) for (let k = 0; ; k++) {
+        const tt = IMP + i * STOMP_OFF + k * STOMP_T;
+        if (tt >= TRAMP_END) break;
+        stomps.push({ t: tt, leg: i });
+      }
+      at(0, () => { Sound.riser(IMP, .75, .12); Sound.duck(.14, D - .5); });
+      at(.25, () => { showFinisherCard(ctx.kind, color); Sound.bell(392, .045, 1.6, 0, 'triangle'); });
       at(IMP - .3, () => hideFinisherCard(false));
-      addBolt(.65, tx - 3.4, tz - 2.2 * s, tx - 2.6, tz - 1.4 * s);
-      addBolt(1.1, tx + 3.8, tz - 1.0 * s, tx + 2.8, tz - .3 * s);
-      addBolt(1.55, tx - 1.2, tz + 3.6 * s, tx - .5, tz + 2.8 * s);
-      addBolt(2.0, tx + 1.8, tz + 2.2 * s, tx + .8, tz + 1.1 * s);
-      addBolt(2.5, tx - 3.0, tz + 1.8 * s, tx - 2.2, tz + 1.0 * s);
-      addBolt(IMP - .15, tx, tz, tx, tz, true, .6);
-      at(SP1 - .15, () => Sound.riser(1.1, 1.6, .11));
+      at(.28, () => { Sound.thunder(.35); screenKick({ flash: .16, chroma: .1, shake: .15 }); });
+      at(RUN_END, () => { Sound.riser(IMP - RUN_END, 1.25, .11); Sound.noise(.5, .1, 'lowpass', 300, 900, 0, 1.0); });
       at(IMP, () => {
-        kill(true, 1.35);
-        screenKick({ flash: .95, chroma: .88, zoomBlur: .068, shake: 1.28 });
-        Sound.impact(1.3, 1.05); Sound.thunder(1.1);
+        kill(true, 1.4);
+        screenKick({ flash: .9, chroma: .7, zoomBlur: .06, shake: 1.25 });
+        Sound.impact(1.4, .9); Sound.thunder(.8);
+        sparkRing([tx, .16, tz], pal, 1.2, 34, { speed: 6.2, life: [.35, 1.1] });
       });
-      const spiral = u => {
-        const ang = -2.7 + 5.4 * u, rad = 8.2 - 5.4 * u;
-        return [tx + Math.cos(ang) * rad, 8.2 - 4.2 * u - .4 * Math.sin(u * Math.PI), tz + Math.sin(ang) * rad * .85];
-      };
-      const Pstart = spiral(1), Ptarget = [tx, .55, tz], Pexit = [tx - 2.8, 8.4, tz - 3.6 * s];
-      const posAt = t => {
-        if (t <= SP0) return spiral(0);
-        if (t <= SP1) return spiral((t - SP0) / (SP1 - SP0));
-        if (t <= IMP) {
-          const u = (t - SP1) / (IMP - SP1), e = Math.pow(u, 2.1);
-          return [lerp(Pstart[0], Ptarget[0], e), lerp(Pstart[1], Ptarget[1], e), lerp(Pstart[2], Ptarget[2], e)];
-        }
-        const u = clamp01((t - IMP) / .85), e = 1 - Math.pow(1 - u, 2.4);
-        return [lerp(Ptarget[0], Pexit[0], e), lerp(Ptarget[1], Pexit[1], e), lerp(Ptarget[2], Pexit[2], e)];
-      };
+      stomps.forEach((st, idx) => at(st.t, () => {
+        Sound.tone(150 + (st.leg % 2) * 28 + (idx % 3) * 6, .07, 'triangle', .032, 65, 0, .004);
+        screenKick({ shake: .07 + (idx % 4 === 0 ? .045 : 0) });
+        const a = rnd(TAU), rr = rnd(.65, .2);
+        burst([tx + Math.cos(a) * rr, .1, tz + Math.sin(a) * rr], {
+          count: 5, colors: [pal.hot, pal.main, hexLin('#6e6985'), hexLin('#3d3852')],
+          speed: [.6, 2.6], life: [.22, .6], size: [.05, .14], bright: 2.2, grav: 1.4, drag: 1.9, radius: .12,
+        });
+        if (idx % 4 === 0) sparkRing([tx, .16, tz], pal, .35, 8, { speed: 2.6, life: [.25, .65] });
+      }));
+      at(TRAMP_END, () => {
+        Sound.impact(.8, 1.35); Sound.bell(880, .06, 1.4);
+        screenKick({ flash: .55, chroma: .4, zoomBlur: .04, shake: .7 });
+        burst([tx, .9, tz], {
+          count: 42, colors: [pal.hot, pal.main, pal.soft, pal.deep],
+          speed: [1.5, 7.5], life: [.4, 1.15], size: [.04, .15], bright: 4.4, grav: -1.4, drag: 1.3, radius: .8,
+        });
+        sparkRing([tx, .18, tz], pal, .6, 28, { speed: 4.8, life: [.4, 1.0] });
+      });
       const keys = [
         cam0Key(ctx),
-        { t: .6, pos: [tx - 5.6, 5.6, tz + 7.6 * s], target: [tx, 2.6, tz], fov: .8 },
-        { t: 1.7, pos: [tx + 5.4, 6.0, tz + 7.6 * s], target: [tx, 2.9, tz], fov: .82 },
-        { t: 2.8, pos: [tx - 5.2, 5.2, tz + 6.8 * s], target: [tx, 2.4, tz], fov: .78 },
-        { t: 3.7, pos: [tx - 3.4, 3.8, tz + 5.4 * s], target: [tx, 1.8, tz], fov: .74 },
-        { t: IMP - .18, pos: [tx - 2.2, 2.8, tz + 4.4 * s], target: [tx, 1.0, tz], fov: .64 },
-        { t: IMP + .18, pos: [tx - 3.8, 3.8, tz + 6.4 * s], target: [tx, 1.6, tz], fov: .76 },
-        { t: 5.8, pos: [tx + 3.0, 4.0, tz + 6.8 * s], target: [tx, 1.1, tz], fov: .72 },
+        { t: .5, pos: [tx - 5.8, 5.0, tz + 8.6 * s], target: [tx, 2.3, tz], fov: .82 },
+        { t: 1.35, pos: [tx + 5.4, 4.8, tz + 8.2 * s], target: [tx, 2.2, tz], fov: .8 },
+        { t: IMP - .2, pos: [tx - 3.8, 3.8, tz + 6.8 * s], target: [tx, 1.7, tz], fov: .74 },
+        { t: IMP + .15, pos: [tx - 4.2, 4.2, tz + 7.8 * s], target: [tx, 1.8, tz], fov: .8 },
+        { t: 3.85, pos: [tx + 3.8, 4.0, tz + 7.2 * s], target: [tx, 1.7, tz], fov: .76 },
+        { t: 5.5, pos: [tx - 3.2, 3.6, tz + 6.4 * s], target: [tx, 1.2, tz], fov: .72 },
         camEndKey(ctx, D),
       ];
+      let lastDust = 0;
       return {
         duration: D, events, camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
           out.env = baseEnv();
-          makeRune(out, t, .15, 4.8, tx, tz, pal, { r: 2.15, alpha: .95, intensity: 2.3, spin: 1.35, grow: .25 });
-          for (const b of bolts) {
-            const u = (t - b.t0) / b.dur;
-            if (u < 0 || u > 1) continue;
-            const fl = (1 - u) * (.72 + .28 * Math.sin(t * 90 + b.t0 * 30));
-            for (let i = 0; i < b.pts.length - 1; i++) {
-              rodActor(out, b.pts[i], b.pts[i + 1], (b.heavy ? .095 : .055) * (1 - u * .35), i % 2 ? pal.soft : pal.hot, 6.2, fl, 1.25);
+          makeRune(out, t, .32, 4.9, tx, tz, pal, { r: 2.05, alpha: .95, intensity: 2.3, spin: 1.25, grow: .25 });
+          const appear = smoothstep(clamp01((t - .25) / .18));
+          if (t >= .25 && t < TRAMP_END && appear > .005) {
+            let px, py = 0, pz, scale = 1.15 * appear, pitch = 0;
+            if (t < RUN_END) {
+              const u = clamp01((t - .25) / (RUN_END - .25)), phase = t * 17;
+              px = lerp(START[0], TAKEOFF[0], u); pz = lerp(START[2], TAKEOFF[2], u);
+              py = .13 * Math.abs(Math.sin(phase)); pitch = .05 * Math.sin(phase);
+            } else if (t < IMP) {
+              const u = clamp01((t - RUN_END) / (IMP - RUN_END));
+              px = lerp(TAKEOFF[0], tx, u); pz = lerp(TAKEOFF[2], tz, u);
+              py = Math.sin(Math.PI * u) * 4.6; pitch = lerp(-.34, .26, u);
+            } else {
+              px = tx + .025 * Math.sin(t * 42); pz = tz;
+              py = .025 * Math.abs(Math.sin((t - IMP) * 19.6));
             }
-            out.lights.push({ pos: b.pts[b.pts.length - 1], color: colScale(pal.main, 16 * (1 - u)) });
-          }
-          if (t >= SP0 && t <= EXIT) {
-            const p = posAt(t), p2 = posAt(Math.min(EXIT, t + .035));
-            let dir = V3.sub(p2, p);
-            if (V3.len(dir) < 1e-4) dir = [0, 1, 0]; else dir = V3.norm(dir);
-            const fadeIn = smoothstep(clamp01((t - SP0) / .25)), fadeOut = 1 - smoothstep(clamp01((t - (EXIT - .55)) / .5));
-            const fade = fadeIn * fadeOut;
-            const roll = t <= SP1 ? .38 * Math.sin(clamp01((t - SP0) / (SP1 - SP0)) * Math.PI * .5) : (t <= IMP ? .12 * (1 - (t - SP1) / (IMP - SP1)) : 0);
-            const bodyM = M4.mul(M4.facing(p, dir, .88), MRZ(roll));
-            const flapAmp = t < SP1 ? .52 : (t < IMP ? .16 : .42);
-            const flap = .12 + Math.sin(t * (t < SP1 ? 15 : 21)) * flapAmp;
-            const dset = FX.dragons[color];
-            out.fxActors.push({ mesh: dset.body, model: bodyM, color: [1, 1, 1], intensity: 3.3, alpha: fade * .95 });
-            out.fxActors.push({ mesh: dset.wingR, model: M4.chain(bodyM, MT(.3, .22, -.48), MRZ(flap)), color: [1, 1, 1], intensity: 2.7, alpha: fade * .95 });
-            out.fxActors.push({ mesh: dset.wingL, model: M4.chain(bodyM, MT(-.3, .22, -.48), MRZ(-flap)), color: [1, 1, 1], intensity: 2.7, alpha: fade * .95 });
-            out.lights.push({ pos: [p[0], p[1] + .3, p[2]], color: colScale(pal.main, 9 * fade) });
-            if (fade > .2) {
-              for (let i = 0; i < 2; i++) spawnParticle(p[0] + rnd(.45, -.45), p[1] + rnd(.35, -.35), p[2] + rnd(.7, -.7), rnd(1.2, -1.2), rnd(1.0, -.8), rnd(1.2, -1.2), {
-                life: rnd(.65, .28), size: rnd(.14, .045), color: pick([pal.hot, pal.main, pal.soft, pal.deep]), bright: 4.4, drag: 1.4, grav: -.4,
-              });
+            const root = M4.mul(M4.facing([px, py, pz], toward, scale), MRX(pitch));
+            const hset = FX.horses[color];
+            out.litActors.push({ mesh: hset.body, model: root, tint: [1, 1, 1], emisMul: 1.25 + .14 * Math.sin(t * 7) });
+            for (let i = 0; i < 4; i++) {
+              const hip = HIPS[i];
+              let lift = 0, swing = 0;
+              if (t < RUN_END) {
+                const phase = t * 17 + [0, .55, Math.PI, Math.PI + .55][i];
+                swing = Math.sin(phase) * .58; lift = Math.max(0, Math.sin(phase)) * .26;
+              } else if (t < IMP) {
+                swing = (hip.front ? .72 : -.62) + .08 * Math.sin(t * 13 + i);
+                lift = hip.front ? .12 : .18;
+              } else {
+                const q = fract((t - IMP - i * STOMP_OFF) / STOMP_T);
+                lift = Math.pow(Math.max(0, Math.sin(q * Math.PI)), .78) * .58;
+                swing = Math.sin(q * Math.PI * 2) * .13 - .05;
+              }
+              out.litActors.push({ mesh: hset.leg, model: M4.chain(root, MT(hip.x, hip.y + lift, hip.z), MRX(swing)), tint: [1, 1, 1], emisMul: 1.2 });
+            }
+            const lf = t >= IMP ? 1 - smoothstep(clamp01((t - IMP) / .35)) : 1;
+            if (lf > .02) out.lights.push({ pos: [px, py + 2.4 * scale, pz], color: colScale(pal.main, (9 + (t >= IMP ? 8 : 0)) * lf) });
+            if (t < RUN_END) {
+              lastDust += 1.1;
+              while (lastDust >= 1) {
+                lastDust -= 1;
+                spawnParticle(px + rnd(.55, -.55), rnd(.25, .05), pz + rnd(.55, -.55), rnd(.5, -.5), rnd(1.2, .2), rnd(.5, -.5), {
+                  life: rnd(.5, .25), size: rnd(.15, .05), color: pick([hexLin('#6e6985'), hexLin('#56516e'), pal.main]), bright: 1.5, drag: 1.4, grav: 1.2,
+                });
+              }
             }
           }
           if (t >= IMP) {
-            makeShock(out, t, IMP, tx, tz, 4.9, pal, { dur: 1.2 });
-            makeShock(out, t, IMP + .1, tx, tz, 3.6, pal, { dur: 1.05, color: pal.hot, alpha: 1 });
-            makeShock(out, t, IMP + .38, tx, tz, 6.4, pal, { dur: 1.45, alpha: .55 });
-            makePillar(out, t, IMP, 1.15, tx, tz, pal, { radius: 1.35, height: 9.2, intensity: 4, color: pal.hot });
-            makePillar(out, t, IMP + .12, .85, tx, tz, pal, { radius: .72, height: 10.5, intensity: 3.8, color: pal.soft });
-            const fl = Math.exp(-(t - IMP) * 3.1);
-            out.lights.push({ pos: [tx, 1.6, tz], color: colScale(pal.hot, 32 * fl) });
+            makeShock(out, t, IMP, tx, tz, 3.6, pal, { dur: .75 });
+            if (t >= TRAMP_END) {
+              makeShock(out, t, TRAMP_END, tx, tz, 4.2, pal, { dur: .7, color: pal.hot });
+              const fl = Math.exp(-(t - TRAMP_END) * 4);
+              if (fl > .01) out.lights.push({ pos: [tx, 1.8, tz], color: colScale(pal.hot, 26 * fl) });
+            }
           }
           return out.env;
         },
@@ -3493,7 +3606,7 @@ void main() {
     // ---- BISHOP · Seraph's Edict ----
     function finisherBishop(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 7.8, IMP = 5.25, SW0 = 4.15, kill = makeImpactKill(ctx), events = [];
+      const D = 7.25, IMP = 5.25, SW0 = 4.15, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const back = V3.norm([tx - ctx.cam0.pos[0], 0, tz - ctx.cam0.pos[2]]);
       const side = [back[2], 0, -back[0]];
@@ -3560,7 +3673,7 @@ void main() {
             }
           }
           // Guardian fairy rises behind the victim, looses arrows, then ascends.
-          const rise = easeOutCubic(clamp01((t - .55) / 1.2)), leave = smoothstep(clamp01((t - 6.3) / 1.05));
+          const rise = easeOutCubic(clamp01((t - .55) / 1.2)), leave = smoothstep(clamp01((t - 6.0) / .95));
           const fScale = 1.35 * smoothstep(clamp01((t - .55) / 1.0)) * (1 - leave * .92);
           if (fScale > .02) {
             const fPos = [fairyBase[0], lerp(-.35, 1.15, rise) + .12 * Math.sin(t * 2.1) + leave * 2.3, fairyBase[2]];
@@ -3582,9 +3695,9 @@ void main() {
             let dir = V3.sub(p2, p);
             if (V3.len(dir) < 1e-5) dir = V3.norm(V3.sub(a.end, a.start)); else dir = V3.norm(dir);
             const alpha = Math.min(1, u / .12) * (u > .86 ? (1 - u) / .14 : 1);
-            out.fxActors.push({ mesh: FX.m['arrow' + color], model: M4.mul(M4.orientY(p, dir), MS(.7)), color: [1, 1, 1], intensity: 3.8, alpha: Math.min(1, alpha * 1.2) });
-            if (Math.random() < .6) spawnParticle(p[0] + rnd(.12, -.12), p[1] + rnd(.12, -.12), p[2] + rnd(.12, -.12), rnd(.25, -.25), rnd(.25, -.1), rnd(.25, -.25), {
-              life: rnd(.4, .18), size: rnd(.07, .025), color: pick([pal.hot, pal.main, pal.soft]), bright: 4, drag: 1.2, grav: -.3,
+            out.fxActors.push({ mesh: FX.m['arrow' + color], model: M4.mul(M4.orientY(p, dir), MS(1.75)), color: [1, 1, 1], intensity: 4.2, alpha: Math.min(1, alpha * 1.2) });
+            if (Math.random() < .6) spawnParticle(p[0] + rnd(.16, -.16), p[1] + rnd(.16, -.16), p[2] + rnd(.16, -.16), rnd(.3, -.3), rnd(.3, -.1), rnd(.3, -.3), {
+              life: rnd(.45, .2), size: rnd(.12, .045), color: pick([pal.hot, pal.main, pal.soft]), bright: 4.2, drag: 1.2, grav: -.3,
             });
           }
           // Great sword descent.
@@ -3623,7 +3736,7 @@ void main() {
             out.lights.push({ pos: [tx, 5.5, tz], color: colScale(pal.main, 24 * Math.exp(-(t - IMP) * 2.2)) });
           }
           // Drifting feathers of light.
-          if (t > 1.2 && t < 7.4) {
+          if (t > 1.2 && t < D - .05) {
             const steps = Math.min(4, Math.max(0, Math.floor((t - lastFeatherT) * 14)));
             if (steps > 0) {
               lastFeatherT = t;
@@ -3641,7 +3754,7 @@ void main() {
     // ---- ROOK · Titan's Verdict ----
     function finisherRook(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 8.8, IMP = 5.0, HAMMER0 = 1.85, WIND = 3.0, SLAM = 3.65, kill = makeImpactKill(ctx), events = [];
+      const D = 7.6, IMP = 5.0, HAMMER0 = 1.85, WIND = 3.0, SLAM = 3.65, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const cam0 = ctx.cam0;
       const back = V3.norm([tx - cam0.pos[0], 0, tz - cam0.pos[2]]);
@@ -3760,13 +3873,24 @@ void main() {
     // ---- QUEEN · Eclipse Requiem ----
     function finisherQueen(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 9.8, IMP = 5.2, COLLAPSE = 4.25, kill = makeImpactKill(ctx), events = [];
+      const D = 7.55, IMP = 5.2, COLLAPSE = 4.25, SP0 = .65, SP1 = 3.6, EXIT = 5.95, kill = makeImpactKill(ctx), events = [], bolts = [];
       const at = (t, fn) => events.push({ t, fn });
       const O = [tx + .1, 4.25, tz - .25 * s];
+      const addBolt = (t0, x0, z0, x1, z1, heavy = false, y1 = .45) => {
+        bolts.push({ t0, dur: heavy ? .26 : .2, heavy, pts: makeBoltPath([x0, heavy ? 9.2 : 7.6, z0], [x1, y1, z1], heavy ? 8 : 6, heavy ? .85 : .6) });
+        at(t0, () => { Sound.thunder(heavy ? .68 : .2); screenKick({ flash: heavy ? .26 : .08, chroma: heavy ? .2 : .05, shake: heavy ? .25 : .08 }); });
+      };
       at(0, () => { Sound.riser(IMP, .52, .13); Sound.tone(48, 2.6, 'sawtooth', .08, 34, 0, .3); Sound.duck(.14, D - .5); });
       at(.3, () => { showFinisherCard(ctx.kind, color); Sound.bell(392, .045, 2.2, 0, 'triangle'); });
       at(COLLAPSE, () => { Sound.tone(160, .5, 'sine', .09, 880, 0, .05); Sound.riser(.9, .8, .1); });
       at(IMP - .32, () => hideFinisherCard(false));
+      addBolt(1.0, tx - 3.4, tz - 2.2 * s, tx - 2.6, tz - 1.4 * s);
+      addBolt(1.55, tx + 3.8, tz - 1.0 * s, tx + 2.8, tz - .3 * s);
+      addBolt(2.1, tx - 1.2, tz + 3.6 * s, tx - .5, tz + 2.8 * s);
+      addBolt(2.65, tx + 1.8, tz + 2.2 * s, tx + .8, tz + 1.1 * s);
+      addBolt(3.2, tx - 3.0, tz + 1.8 * s, tx - 2.2, tz + 1.0 * s);
+      addBolt(IMP - .15, tx, tz, tx, tz, true, .6);
+      at(SP1 - .15, () => Sound.riser(1.2, 1.6, .1));
       at(IMP, () => {
         kill(true, 1.65);
         screenKick({ flash: 1.0, chroma: 1.0, zoomBlur: .078, shake: 1.36 });
@@ -3783,14 +3907,29 @@ void main() {
         const a = i / 12 * TAU + .22, tilt = rnd(.55, -.15), len = rnd(9.5, 5.6);
         rays.push({ dir: [Math.cos(a) * Math.cos(tilt), Math.sin(tilt) + .12, Math.sin(a) * Math.cos(tilt)], len });
       }
+      const spiral = u => {
+        const ang = -2.7 + 5.4 * u, rad = 8.2 - 5.4 * u;
+        return [tx + Math.cos(ang) * rad, 8.2 - 4.2 * u - .4 * Math.sin(u * Math.PI), tz + Math.sin(ang) * rad * .85];
+      };
+      const Pstart = spiral(1), Ptarget = [tx, .55, tz], Pexit = [tx - 2.8, 8.4, tz - 3.6 * s];
+      const dragonAt = t => {
+        if (t <= SP0) return spiral(0);
+        if (t <= SP1) return spiral((t - SP0) / (SP1 - SP0));
+        if (t <= IMP) {
+          const u = (t - SP1) / (IMP - SP1), e = Math.pow(u, 2.1);
+          return [lerp(Pstart[0], Ptarget[0], e), lerp(Pstart[1], Ptarget[1], e), lerp(Pstart[2], Ptarget[2], e)];
+        }
+        const u = clamp01((t - IMP) / (EXIT - IMP)), e = 1 - Math.pow(1 - u, 2.4);
+        return [lerp(Ptarget[0], Pexit[0], e), lerp(Ptarget[1], Pexit[1], e), lerp(Ptarget[2], Pexit[2], e)];
+      };
       const keys = [
         cam0Key(ctx),
-        { t: .45, pos: [tx - 4.4, 4.8, tz + 8.6 * s], target: [tx, 2.0, tz], fov: .78 },
-        { t: 1.7, pos: [tx + 4.2, 4.6, tz + 8.0 * s], target: [tx, 2.4, tz], fov: .76 },
-        { t: 3.0, pos: [tx - 4.2, 5.2, tz + 8.4 * s], target: [O[0], 3.3, O[2]], fov: .76 },
-        { t: 4.45, pos: [tx + 3.8, 5.2, tz + 7.8 * s], target: [O[0], 3.3, O[2]], fov: .74 },
-        { t: IMP - .15, pos: [tx - 3.2, 3.6, tz + 7.4 * s], target: [tx, 2.0, tz], fov: .76 },
-        { t: IMP + .25, pos: [tx - 4.4, 4.8, tz + 9.4 * s], target: [tx, 2.2, tz], fov: .84 },
+        { t: .45, pos: [tx - 4.8, 5.0, tz + 9.6 * s], target: [tx, 2.4, tz], fov: .82 },
+        { t: 1.7, pos: [tx + 4.6, 5.4, tz + 9.0 * s], target: [tx, 3.0, tz], fov: .82 },
+        { t: 3.0, pos: [tx - 4.4, 5.2, tz + 8.8 * s], target: [O[0], 3.3, O[2]], fov: .78 },
+        { t: 4.4, pos: [tx + 3.8, 5.2, tz + 7.8 * s], target: [O[0], 3.3, O[2]], fov: .74 },
+        { t: IMP - .15, pos: [tx - 3.4, 3.8, tz + 7.6 * s], target: [tx, 2.0, tz], fov: .78 },
+        { t: IMP + .25, pos: [tx - 4.6, 5.0, tz + 9.8 * s], target: [tx, 2.2, tz], fov: .86 },
         { t: 6.8, pos: [tx + 4.0, 4.6, tz + 8.8 * s], target: [tx, 1.6, tz], fov: .78 },
         camEndKey(ctx, D),
       ];
@@ -3803,6 +3942,37 @@ void main() {
           out.env.dim = lerp(1, .56, dimT); out.env.skyDim = lerp(1, .24, dimT); out.env.lightMul = lerp(1, .58, dimT);
           out.env.vignette = lerp(.62, .95, dimT); out.env.bloom = lerp(.5, .6, dimT);
           makeRune(out, t, .12, 7.4, tx, tz, pal, { r: 2.45, alpha: .95, intensity: 2.3, spin: -.9, grow: .25 });
+          for (const b of bolts) {
+            const u = (t - b.t0) / b.dur;
+            if (u < 0 || u > 1) continue;
+            const fl = (1 - u) * (.72 + .28 * Math.sin(t * 90 + b.t0 * 30));
+            for (let i = 0; i < b.pts.length - 1; i++) {
+              rodActor(out, b.pts[i], b.pts[i + 1], (b.heavy ? .095 : .055) * (1 - u * .35), i % 2 ? pal.soft : pal.hot, 6.2, fl, 1.25);
+            }
+            out.lights.push({ pos: b.pts[b.pts.length - 1], color: colScale(pal.main, 16 * (1 - u)) });
+          }
+          // Storm dragon spirals above the eclipse, then dives through the victim.
+          if (t >= SP0 && t <= EXIT) {
+            const p = dragonAt(t), p2 = dragonAt(Math.min(EXIT, t + .035));
+            let dir = V3.sub(p2, p);
+            if (V3.len(dir) < 1e-4) dir = [0, 1, 0]; else dir = V3.norm(dir);
+            const fadeIn = smoothstep(clamp01((t - SP0) / .25)), fadeOut = 1 - smoothstep(clamp01((t - (EXIT - .55)) / .5));
+            const fade = fadeIn * fadeOut;
+            const roll = t <= SP1 ? .38 * Math.sin(clamp01((t - SP0) / (SP1 - SP0)) * Math.PI * .5) : (t <= IMP ? .12 * (1 - (t - SP1) / (IMP - SP1)) : 0);
+            const bodyM = M4.mul(M4.facing(p, dir, .88), MRZ(roll));
+            const flapAmp = t < SP1 ? .52 : (t < IMP ? .16 : .42);
+            const flap = .12 + Math.sin(t * (t < SP1 ? 15 : 21)) * flapAmp;
+            const dset = FX.dragons[color];
+            out.fxActors.push({ mesh: dset.body, model: bodyM, color: [1, 1, 1], intensity: 3.3, alpha: fade * .95 });
+            out.fxActors.push({ mesh: dset.wingR, model: M4.chain(bodyM, MT(.3, .22, -.48), MRZ(flap)), color: [1, 1, 1], intensity: 2.7, alpha: fade * .95 });
+            out.fxActors.push({ mesh: dset.wingL, model: M4.chain(bodyM, MT(-.3, .22, -.48), MRZ(-flap)), color: [1, 1, 1], intensity: 2.7, alpha: fade * .95 });
+            out.lights.push({ pos: [p[0], p[1] + .3, p[2]], color: colScale(pal.main, 9 * fade) });
+            if (fade > .2) {
+              for (let i = 0; i < 2; i++) spawnParticle(p[0] + rnd(.45, -.45), p[1] + rnd(.35, -.35), p[2] + rnd(.7, -.7), rnd(1.2, -1.2), rnd(1.0, -.8), rnd(1.2, -1.2), {
+                life: rnd(.65, .28), size: rnd(.14, .045), color: pick([pal.hot, pal.main, pal.soft, pal.deep]), bright: 4.4, drag: 1.4, grav: -.4,
+              });
+            }
+          }
           // Vertical eclipse seal behind the orb.
           if (t > .4 && t < IMP + .45) {
             const a = Math.min(1, (t - .4) / .5) * (1 - smoothstep(clamp01((t - IMP - .05) / .5))) * .78;
@@ -3878,7 +4048,7 @@ void main() {
     // ---- KING · Solar Catastrophe ----
     function finisherKing(ctx) {
       const pal = ctx.pal, color = ctx.color, tx = ctx.tx, tz = ctx.tz, s = color === 0 ? 1 : -1;
-      const D = 10.0, IMP = 5.4, kill = makeImpactKill(ctx), events = [];
+      const D = 8.6, IMP = 5.4, kill = makeImpactKill(ctx), events = [];
       const at = (t, fn) => events.push({ t, fn });
       const pillars = Array.from({ length: 6 }, (_, i) => ({ a: i / 6 * TAU + .4, t0: 2.0 + i * .18, dur: 2.4, r: 1.65 }));
       at(0, () => { Sound.choir([130.8, 196, 261.6, 329.6, 392], 4.6, .055); Sound.riser(IMP, 1.25, .12); Sound.duck(.12, D - .45); });
@@ -4237,6 +4407,7 @@ void main() {
       moves: [], undoStack: [], startedAt: 0, endedAt: null, resultDismissed: false, hoverId: 0, promoPending: null,
     };
     const VIS = { pieces: [], boardIds: new Int16Array(64).fill(-1), nextId: 1 };
+    const VICTORY = { active: false, color: 0, kingId: -1, t: 0 };
     const QUICK = { ctx: null, t: -1 };
     const $ = id => document.getElementById(id);
 
@@ -4262,11 +4433,11 @@ void main() {
     }
 
     const CODEX_INFO = {
-      1: ['Pawn', 'Starfall Lance', 'Humble on foot, devastating from above. Five spectral lances spear the square — the last one splits the world.'],
-      2: ['Knight', 'Tempest Drake', 'A living storm spirals down from the clouds and tears straight through its prey.'],
+      1: ['Pawn', 'Starfall Pitchfork', 'Spectral daggers drop from above, then a pitchfork erupts from below and catapults the victim away.'],
+      2: ['Knight', 'Colossus Stampede', 'A giant horse thunders in from the distance and tramples its prey under a storm of four hooves.'],
       3: ['Bishop', "Seraph's Edict", 'A guardian fairy rises and looses a rain of arrows before a sword of judgment descends.'],
       4: ['Rook', "Titan's Verdict", 'An astral colossus rises behind the board and answers with a world-breaking hammer.'],
-      5: ['Queen', 'Eclipse Requiem', 'A captive eclipse gorges on the light around it, collapses, and detonates in a silent supernova.'],
+      5: ['Queen', 'Eclipse Requiem', 'A storm dragon and a captive eclipse tear through the sky before night devours the sun in a silent supernova.'],
       6: ['King', 'Solar Catastrophe', 'A crowned sun, a divine blade, and a ring of fire. When the king takes, the world is remade.'],
     };
 
@@ -4279,6 +4450,7 @@ void main() {
     }
     function rebuildVisuals(g) {
       VIS.pieces = []; VIS.boardIds.fill(-1); VIS.nextId = 1;
+      VICTORY.active = false; VICTORY.color = 0; VICTORY.kingId = -1; VICTORY.t = 0;
       if (!g) return;
       for (let sq = 0; sq < 64; sq++) {
         const code = g.board[sq]; if (!code) continue;
@@ -4484,47 +4656,73 @@ void main() {
     }
 
     async function playCheckmateSequence(winnerColor, loserKingSq) {
-      const pal = PAL[winnerColor], lx = (loserKingSq & 7) - 3.5, lz = (loserKingSq >> 3) - 3.5, s = winnerColor === 0 ? 1 : -1;
-      const D = 1.86, IMP = .8, IMP2 = 1.12;
+      const pal = PAL[winnerColor], losePal = PAL[1 - winnerColor];
+      const lx = (loserKingSq & 7) - 3.5, lz = (loserKingSq >> 3) - 3.5, s = winnerColor === 0 ? 1 : -1;
+      const D = 3.8, IMP = 1.25, CROWN0 = 1.85;
       const events = [], bolts = [], at = (t, fn) => events.push({ t, fn });
+      const winKingSq = APP.game.board.findIndex(p => p === (winnerColor === 0 ? 6 : -6));
+      const winKing = pieceAt(winKingSq), loseKing = pieceAt(loserKingSq);
+      const blown = VIS.pieces.filter(p => p.alive && (!winKing || p.id !== winKing.id) && (!loseKing || p.id !== loseKing.id)).map(p => {
+        const dx = p.x - lx, dz = p.z - lz, ang = Math.atan2(dz, dx) + rnd(.55, -.55), sp = rnd(9.5, 5.5);
+        return { id: p.id, color: p.color, kind: p.kind, x: p.x, y: p.y, z: p.z, rotY: p.rotY, scale: p.scale,
+          vx: Math.cos(ang) * sp, vy: rnd(12, 8), vz: Math.sin(ang) * sp, wx: rnd(9, -9), wy: rnd(9, -9), wz: rnd(9, -9) };
+      });
+      const clearBoard = () => {
+        if (loseKing) loseKing.alive = false;
+        for (const p of blown) { const vp = VIS.pieces.find(x => x.id === p.id); if (vp) vp.alive = false; }
+      };
+      const raiseCrown = () => {
+        if (!winKing || VICTORY.active) return;
+        VICTORY.active = true; VICTORY.color = winnerColor; VICTORY.kingId = winKing.id; VICTORY.t = 0;
+      };
       const addBolt = (t0, x0, z0, x1, z1, heavy) => {
         bolts.push({ t0, dur: heavy ? .25 : .19, heavy, pts: makeBoltPath([x0, heavy ? 8.8 : 7.4, z0], [x1, .45, z1], heavy ? 8 : 6, heavy ? .9 : .6) });
-        at(t0, () => { Sound.thunder(heavy ? .82 : .28); screenKick({ flash: heavy ? .34 : .12, chroma: heavy ? .25 : .08, shake: heavy ? .36 : .11 }); });
+        at(t0, () => { Sound.thunder(heavy ? .82 : .26); screenKick({ flash: heavy ? .34 : .1, chroma: heavy ? .25 : .06, shake: heavy ? .36 : .09 }); });
       };
-      at(0, () => { Sound.riser(1.05, .9, .11); Sound.duck(.2, 1.55); });
+      at(0, () => { Sound.riser(1.05, .9, .11); Sound.duck(.16, D - .4); });
       at(.16, () => { showFinisherCard(0, winnerColor, { name: 'CHECKMATE', sub: `${sideName(winnerColor)} reigns.`, kicker: 'THE DUEL IS DECIDED' }); Sound.bell(523.25, .07, 1.8); });
-      at(1.22, () => hideFinisherCard(false));
+      at(IMP - .18, () => hideFinisherCard(false));
       addBolt(.34, lx - 2.1, lz - 1.3 * s, lx - .25, lz, false);
-      addBolt(.56, lx + 2.0, lz - .9 * s, lx + .2, lz, false);
+      addBolt(.58, lx + 2.0, lz - .9 * s, lx + .2, lz, false);
+      addBolt(.86, lx - .8, lz + 1.4 * s, lx + .15, lz, false);
       addBolt(IMP, lx, lz, lx, lz, true);
-      addBolt(IMP2, lx - .6, lz - 1.2 * s, lx + .15, lz, false);
       at(IMP, () => {
-        const losePal = PAL[1 - winnerColor];
-        spawnShards([lx, .55, lz], losePal, 20, 1.1); spawnShards([lx, .5, lz], pal, 8, 1);
-        impactBurst([lx, .5, lz], pal, 1.1);
-        screenKick({ flash: .74, chroma: .62, zoomBlur: .05, shake: 1.08 });
-        Sound.impact(1.12, 1.0); Sound.thunder(.86);
+        clearBoard();
+        spawnShards([lx, .55, lz], losePal, 36, 1.4); spawnShards([lx, .5, lz], pal, 18, 1.15);
+        impactBurst([lx, .5, lz], pal, 1.35); impactBurst([lx, .5, lz], losePal, 1.1);
+        sparkRing([lx, .16, lz], pal, 1.4, 40, { speed: 8, life: [.4, 1.25] });
+        sparkRing([lx, .18, lz], [1, 1, 1], .5, 26, { speed: 5.5, colors: [losePal.soft, pal.hot], life: [.35, 1.0], bright: 5 });
+        screenKick({ flash: .96, chroma: .78, zoomBlur: .075, shake: 1.42 });
+        Sound.impact(1.45, .9); Sound.thunder(.95); Sound.choir([130.8, 196, 261.6, 329.6], 1.6, .05);
       });
-      at(IMP2, () => {
-        sparkRing([lx, .18, lz], pal, .7, 26, { speed: 5.2, life: [.35, .95] });
-        screenKick({ flash: .34, chroma: .32, shake: .62 }); Sound.impact(.65, 1.2);
+      at(IMP + .25, () => {
+        screenKick({ flash: .34, chroma: .35, shake: .7 });
+        Sound.impact(.75, 1.2);
+        sparkRing([lx, .16, lz], pal, 2.2, 28, { speed: 5.4, life: [.45, 1.2], bright: 2.8 });
+      });
+      at(CROWN0, () => {
+        raiseCrown();
+        Sound.bell(523.25, .075, 2.2); Sound.bell(784, .06, 2.2, .12); Sound.choir([130.8, 196, 261.6, 392, 523.25], 2.2, .055);
+        screenKick({ flash: .18, chroma: .15, shake: .15 });
       });
       const cam0 = cameraSnapshot(), camEnd = gameplayCam(CAM.theta, CAM.pitch, CAM.zoom, CAM.targetY);
+      const wx = winKing ? winKing.x : 0, wz = winKing ? winKing.z : 0;
       const keys = [
         { t: 0, ...cam0 },
-        { t: .32, pos: [lx + 2.8, 1.65, lz + 4.9 * s], target: [lx, 1.05, lz], fov: .67 },
-        { t: IMP, pos: [lx - 2.3, 1.45, lz + 3.9 * s], target: [lx, 1.0, lz], fov: .62 },
-        { t: 1.24, pos: [lx + 2.6, 2.4, lz + 5.3 * s], target: [lx, .85, lz], fov: .7 },
+        { t: .45, pos: [5.4, 5.8, 10.8 * s], target: [0, 2.0, 0], fov: .82 },
+        { t: IMP - .12, pos: [-4.6, 4.2, 8.8 * s], target: [lx * .35, 1.5, lz * .35], fov: .78 },
+        { t: IMP + .22, pos: [-5.8, 5.8, 11.4 * s], target: [0, 2.2, 0], fov: .86 },
+        { t: CROWN0 + .55, pos: [4.8, 5.6, 10.6 * s], target: [wx * .4, 2.1, wz * .4], fov: .8 },
         { t: D, ...camEnd },
       ];
       const def = {
-        duration: D, events, focus: [lx, SIMPLE_CAM.focusY, lz],
+        duration: D, events, focus: [0, SIMPLE_CAM.focusY, 0],
         camera: t => camKeysAt(keys, t),
         addFrame(t, out) {
-          const dimT = smoothstep(clamp01((t - .04) / .5)) * (1 - smoothstep(clamp01((t - 1.55) / .3)));
-          out.env = baseEnv(); out.env.dim = lerp(1, .8, dimT); out.env.skyDim = lerp(1, .48, dimT); out.env.vignette = lerp(.62, .84, dimT);
+          const dimT = smoothstep(clamp01((t - .04) / .5)) * (1 - smoothstep(clamp01((t - CROWN0 - .2) / .7)));
+          out.env = baseEnv(); out.env.dim = lerp(1, .72, dimT); out.env.skyDim = lerp(1, .4, dimT); out.env.vignette = lerp(.62, .84, dimT);
           const doom = hexLin('#ff6b3d');
-          makeRune(out, t, .06, 1.78, lx, lz, pal, { r: 1.6, color: doom, color2: pal.soft, alpha: .95, intensity: 2.5, spin: 1.25, grow: .3 });
+          makeRune(out, t, .06, D - .08, lx, lz, pal, { r: 2.2, color: doom, color2: pal.soft, alpha: .95, intensity: 2.5, spin: 1.25, grow: .3 });
           for (const b of bolts) {
             const u = (t - b.t0) / b.dur;
             if (u < 0 || u > 1) continue;
@@ -4532,14 +4730,39 @@ void main() {
             for (let i = 0; i < b.pts.length - 1; i++) rodActor(out, b.pts[i], b.pts[i + 1], (b.heavy ? .095 : .055) * (1 - u * .35), i % 2 ? pal.soft : (i % 3 ? pal.hot : doom), 6.2, fl, 1.25);
             out.lights.push({ pos: b.pts[b.pts.length - 1], color: colScale(pal.hot, 15 * (1 - u)) });
           }
-          makeShock(out, t, IMP, lx, lz, 3.4, pal, { dur: .7, color: doom });
-          makeShock(out, t, IMP2, lx, lz, 4.4, pal, { dur: .78, color: pal.main });
-          makePillar(out, t, IMP, .52, lx, lz, pal, { radius: 1.15, height: 7.2, intensity: 3.9, color: pal.hot });
-          const fl = t >= IMP ? Math.exp(-(t - IMP) * 5) : 0;
-          if (fl > .01) out.lights.push({ pos: [lx, 1.5, lz], color: colScale(pal.hot, 30 * fl) });
+          if (t >= IMP) {
+            const dt = t - IMP, eu = clamp01(dt / 1.2);
+            if (eu < 1) {
+              const rr = .4 + easeOutCubic(eu) * 4.6, al = Math.pow(1 - eu, 2.0);
+              rimActor(out, lx, .9, lz, rr, { color: pal.hot, intensity: 3.4, power: 2.2, alpha: al * .8 });
+              rimActor(out, lx, .9, lz, rr * .72, { color: pal.main, intensity: 2.8, power: 2.5, alpha: al * .55 });
+              rimActor(out, lx, .9, lz, rr * 1.02, { color: doom, intensity: 2.4, power: 2.3, alpha: al * .5 });
+            }
+            makeShock(out, t, IMP, lx, lz, 5.2, pal, { dur: 1.1, color: doom });
+            makeShock(out, t, IMP + .12, lx, lz, 6.4, pal, { dur: 1.25, color: pal.main, alpha: .95 });
+            makeShock(out, t, IMP + .35, lx, lz, 7.6, pal, { dur: 1.4, color: pal.hot, alpha: .7 });
+            makePillar(out, t, IMP, 1.05, lx, lz, pal, { radius: 2.0, height: 9.5, intensity: 4.2, color: pal.hot });
+            makePillar(out, t, IMP + .08, .9, lx, lz, pal, { radius: .8, height: 10.5, intensity: 4.0, color: pal.soft });
+            if (dt < 1.75) {
+              for (const p of blown) {
+                const px = p.x + p.vx * dt, py = p.y + p.vy * dt - 7 * dt * dt, pz = p.z + p.vz * dt;
+                if (py < -3) continue;
+                const mesh = R.meshes.pieces && R.meshes.pieces[p.color] && R.meshes.pieces[p.color][p.kind];
+                if (mesh) out.litActors.push({ mesh, model: M4.chain(MT(px, py, pz), MRY(p.rotY + p.wy * dt), MRX(p.wx * dt), MRZ(p.wz * dt), MS(p.scale)), tint: [1, 1, 1], emisMul: 1.1 });
+                if (dt < 1.4 && Math.random() < .18) spawnParticle(px, py, pz, rnd(.5, -.5), rnd(.5, -.5), rnd(.5, -.5), {
+                  life: rnd(.5, .2), size: rnd(.12, .04), color: pick([pal.hot, pal.main, doom, losePal.soft]), bright: 3.5, drag: 1.2, grav: 1.2,
+                });
+              }
+            }
+            const fl = Math.exp(-dt * 3.1);
+            if (fl > .01) {
+              out.lights.push({ pos: [lx, 1.5, lz], color: colScale(pal.hot, 42 * fl) });
+              out.lights.push({ pos: [lx, 4.5, lz], color: colScale(doom, 20 * fl) });
+            }
+          }
           return out.env;
         },
-        finish() {},
+        finish() { clearBoard(); raiseCrown(); },
       };
       await playFinisher(def);
     }
@@ -4788,6 +5011,22 @@ void main() {
         }
       }
       if (CINE.current) addCinematicToFrame(frame);
+      if (VICTORY.active) {
+        const king = VIS.pieces.find(p => p.id === VICTORY.kingId && p.alive);
+        if (king && g && g.status === 'checkmate') {
+          VICTORY.t += dt;
+          const drop = easeOutCubic(clamp01(VICTORY.t / 1.0));
+          const cy = lerp(king.y + 10.5, king.y + 2.9 + .14 * Math.sin(time * 2.1), drop);
+          const cs = 1.45 * (.55 + .45 * drop) * (1 + .035 * Math.sin(time * 3.2));
+          const crM = M4.chain(MT(king.x, cy, king.z), MRY(time * .75), MS(cs));
+          const vp = PAL[VICTORY.color];
+          frame.fxActors.push({ mesh: FX.m['crown' + VICTORY.color], model: crM, color: [1, 1, 1], intensity: 3.2 + .35 * Math.sin(time * 5), alpha: drop });
+          frame.lights.push({ pos: [king.x, cy, king.z], color: colScale(vp.main, 9 * drop) });
+          frame.lights.push({ pos: [king.x, cy + .8, king.z], color: colScale(vp.hot, 4 * drop) });
+        } else if (!g || g.status !== 'checkmate') {
+          VICTORY.active = false;
+        }
+      }
       const env = frame.env || baseEnv();
       frame.post = {
         flash: POSTFX.flash, chroma: POSTFX.chroma, zoomBlur: POSTFX.zoomBlur,
